@@ -2,10 +2,10 @@
 
 ## Supported versions
 
-| Version / branch | Supported          |
-| ---------------- | ------------------ |
+| Version / branch  | Supported          |
+| ----------------- | ------------------ |
 | `master` (latest) | :white_check_mark: |
-| older snapshots  | :x:                |
+| older snapshots   | :x:                |
 
 Security fixes apply to the default branch. There are no tagged releases; use the latest `master` when running these scripts on a machine.
 
