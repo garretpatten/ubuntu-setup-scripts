@@ -1,0 +1,15 @@
+# Cangjie/Chewing/Pinyin IME tables (desktop). Packages only: input-source
+# gsettings stay manual (the reference keeps sources=[('xkb', 'us')]).
+ibus-table-cangjie-big
+ibus-table-cangjie3
+ibus-table-cangjie5
+libchewing3
+libchewing3-data
+libm17n-0
+libmarisa1
+libopencc-data
+libopencc1.1
+libotf1
+libpinyin-data
+libpinyin15
+m17n-db

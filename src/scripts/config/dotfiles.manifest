@@ -4,6 +4,8 @@
 # symlink the whole .cargo tree (rustup owns ~/.cargo/bin, env, registry).
 file home/.npmrc ~/.npmrc
 file home/.cargo/config.toml ~/.cargo/config.toml
+file home/.bundle/config ~/.bundle/config
+file home/.local/share/backgrounds/2026-06-05-20-22-40-trees-and-greenery-forest.png ~/.local/share/backgrounds/2026-06-05-20-22-40-trees-and-greenery-forest.png
 
 file home/.vimrc ~/.vimrc
 file vs-code/settings.json ~/.config/Code/User/settings.json

@@ -16,6 +16,7 @@ validate_cli_packages
 validate_media
 validate_productivity
 validate_snaps
+validate_flatpak
 validate_deb_apps
 validate_browsers
 validate_nvm

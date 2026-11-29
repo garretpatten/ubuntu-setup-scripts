@@ -38,6 +38,7 @@ ASYNC_SCRIPTS=(
     dev/vue-cli.sh
     dev/language-servers.sh
     dev/go.sh
+    dev/opencode.sh
     apps/neovim.sh
     apps/lazygit.sh
     apps/lazydocker.sh
@@ -49,12 +50,13 @@ ASYNC_SCRIPTS=(
 )
 
 if is_desktop; then
-    ASYNC_SCRIPTS+=(apps/snaps.sh)
+    ASYNC_SCRIPTS+=(apps/snaps.sh apps/standard-notes.sh apps/flathub.sh)
 fi
 
 DEB_SCRIPTS=(
     apps/chrome.sh
     apps/etcher.sh
+    apps/grok-bot.sh
     apps/proton-pass.sh
 )
 
@@ -70,6 +72,9 @@ if is_desktop; then
 
     echo "==> Installing desktop apt packages..."
     install_apt_packages_from_file "$DIR/packages/desktop.packages"
+
+    echo "==> Installing input-method apt packages..."
+    install_apt_packages_from_file "$DIR/packages/input-methods.packages"
 
     echo "==> Installing productivity apt packages..."
     install_apt_packages_from_file "$DIR/packages/productivity.packages"
@@ -97,11 +102,18 @@ if is_desktop; then
 
     echo "==> Reconciling desktop apt packages..."
     install_apt_packages_from_file "$DIR/packages/desktop.packages"
+
+    echo "==> Reconciling input-method apt packages..."
+    install_apt_packages_from_file "$DIR/packages/input-methods.packages"
 fi
 
 echo "==> Installing dev and language packages..."
 install_apt_packages_from_file "$DIR/packages/lsp.packages"
 install_apt_packages_from_file "$DIR/packages/dev.packages"
+
+# python3-pynvim is the 26.04 name; python3-neovim stays as an optional
+# fallback for older Ubuntu releases.
+install_apt_packages_from_file "$DIR/packages/dev-optional.packages" optional
 
 echo "==> Installing PPA and extra apt packages..."
 install_apt_packages_from_files optional \

@@ -70,6 +70,22 @@ check_path() {
     fi
 }
 
+# Exact-match gsettings value check; expected uses gsettings-get repr
+# ("'string'", "true", "uint32 300", "['a', 'b']", ...).
+check_gsetting() {
+    local name="$1"
+    local schema="$2"
+    local key="$3"
+    local expected="$4"
+    local actual
+    actual="$(gsettings get "$schema" "$key" 2>/dev/null)"
+    if [[ "$actual" == "$expected" ]]; then
+        pass "$name" "$actual"
+    else
+        fail "$name" "expected $schema $key = $expected, got ${actual:-unset}"
+    fi
+}
+
 snap_installed() {
     local snap_name="$1"
     snap list "$snap_name" 2>/dev/null | grep -q "^${snap_name} "

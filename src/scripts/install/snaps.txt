@@ -1,4 +1,6 @@
 # Snap packages (name [classic])
 
+obsidian classic
+steam classic
 zoom-client classic zoom
 zaproxy classic

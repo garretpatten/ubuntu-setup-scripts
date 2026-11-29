@@ -40,6 +40,9 @@ validate_cli_packages() {
     check_version btop btop --version
     check_version fastfetch fastfetch --version
     check_version flatpak flatpak --version
+    check_dpkg age age
+    check_dpkg libfuse2t64 libfuse2t64
+    check_dpkg yamllint yamllint
 }
 
 validate_media() {
@@ -54,6 +57,12 @@ validate_productivity() {
     check_dpkg keepassxc keepassxc
     check_version flameshot flameshot --version
     check_command redshift redshift
+    check_path appimages "$HOME/AppImages"
+    if compgen -G "$HOME/AppImages/standard-notes-*-linux-x86_64.AppImage" >/dev/null; then
+        pass standard-notes 'AppImage in ~/AppImages'
+    else
+        fail standard-notes "$HOME/AppImages/standard-notes-*-linux-x86_64.AppImage"
+    fi
 }
 
 validate_snaps() {
@@ -72,6 +81,18 @@ validate_snaps() {
         pass zaproxy 'snap: zaproxy'
     else
         fail zaproxy 'snap: zaproxy'
+    fi
+
+    if snap_installed obsidian; then
+        pass obsidian 'snap: obsidian'
+    else
+        fail obsidian 'snap: obsidian'
+    fi
+
+    if snap_installed steam; then
+        pass steam 'snap: steam'
+    else
+        fail steam 'snap: steam'
     fi
 }
 
@@ -126,10 +147,30 @@ validate_dev() {
     check_version neovim nvim --version
     check_version gh gh --version
     check_version shellcheck shellcheck --version
+
+    # python3-pynvim is the 26.04 name; python3-neovim is the optional
+    # fallback for older Ubuntu releases.
+    if python3 -c 'import pynvim' >/dev/null 2>&1; then
+        pass python3-pynvim 'python3 -c "import pynvim"'
+    elif dpkg -s python3-neovim >/dev/null 2>&1; then
+        pass python3-neovim 'optional fallback for older Ubuntu releases'
+    else
+        fail python3-pynvim 'apt python3-pynvim (or the python3-neovim fallback)'
+    fi
+
+    check_dpkg php-curl php-curl
+
+    check_command bash-language-server bash-language-server
+    check_command pyright pyright
+    check_command typescript-language-server typescript-language-server
+    check_command yaml-language-server yaml-language-server
+    check_command lua-language-server lua-language-server
+    check_path opencode "$HOME/.opencode/bin/opencode"
+
     if command -v semgrep >/dev/null 2>&1; then
         pass semgrep "$(version_of semgrep --version)"
     else
-        fail semgrep 'pip user install (~/.local/bin/semgrep)'
+        fail semgrep 'pipx install semgrep'
     fi
 
     if command -v vue >/dev/null 2>&1; then
@@ -178,6 +219,7 @@ validate_security_desktop() {
     fi
 
     check_dpkg proton-vpn proton-vpn-gnome-desktop
+    check_dpkg grok-bot grok-bot
 }
 
 validate_pass_cli() {
@@ -213,4 +255,61 @@ validate_gnome() {
     section 'GNOME'
     check_dpkg gnome-tweaks gnome-tweaks
     check_dpkg gnome-shell-extensions gnome-shell-extensions
+    check_dpkg gnome-shell-extension-manager gnome-shell-extension-manager
+    check_dpkg gnome-shell-ubuntu-extensions gnome-shell-ubuntu-extensions
+    check_dpkg ibus-table-cangjie3 ibus-table-cangjie3
+    check_dpkg libpinyin15 libpinyin15
+    check_dpkg libchewing3 libchewing3
+    validate_gnome_extensions
+}
+
+# GNOME-session-gated: CI has no session and skips cleanly; on a provisioned
+# machine the reference extension set must be enabled and the dock disabled.
+validate_gnome_extensions() {
+    local dir
+    dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    # shellcheck source=../../src/scripts/lib/gnome-session.sh
+    source "$dir/../../src/scripts/lib/gnome-session.sh"
+
+    if ! gnome_session_active 2>/dev/null; then
+        pass gnome-extensions 'skipped: no GNOME session'
+        return 0
+    fi
+    if ! command -v gnome-extensions >/dev/null 2>&1 || [[ ! -S "/run/user/$(id -u)/bus" ]]; then
+        pass gnome-extensions 'skipped: gnome-extensions unavailable'
+        return 0
+    fi
+
+    local extension missing=''
+    for extension in \
+        user-theme@gnome-shell-extensions.gcampax.github.com \
+        drive-menu@gnome-shell-extensions.gcampax.github.com \
+        ding@rastersoft.com \
+        tiling-assistant@ubuntu.com \
+        blur-my-shell@aunetx \
+        ubuntu-appindicators@ubuntu.com; do
+        if ! gnome-extensions list --enabled 2>/dev/null | grep -qx "$extension"; then
+            missing="$missing $extension"
+        fi
+    done
+    if [[ -z "$missing" ]]; then
+        pass gnome-extensions 'reference set enabled'
+    else
+        fail gnome-extensions "not enabled:$missing"
+    fi
+
+    if gnome-extensions list --disabled 2>/dev/null | grep -qx ubuntu-dock@ubuntu.com; then
+        pass gnome-dock-disabled 'ubuntu-dock@ubuntu.com disabled'
+    else
+        fail gnome-dock-disabled 'gnome-extensions disable ubuntu-dock@ubuntu.com'
+    fi
+}
+
+validate_flatpak() {
+    section 'Flatpak'
+    if flatpak remotes 2>/dev/null | grep -q '^flathub'; then
+        pass flathub-remote 'flathub'
+    else
+        fail flathub-remote 'flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo'
+    fi
 }

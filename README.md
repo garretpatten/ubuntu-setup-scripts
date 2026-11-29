@@ -41,8 +41,8 @@ split.
 Each app uses one install path:
 
 1. **apt** when the package or vendor repo is available
-2. **snap** when apt does not provide it (Zoom, OWASP ZAP)
-3. **Upstream `.deb` or binary** only when neither apt nor snap applies (Etcher, Proton Pass, pass-cli)
+2. **snap** when apt does not provide it (Zoom, OWASP ZAP, Obsidian, Steam)
+3. **Upstream `.deb`, AppImage, or installer** only when neither apt nor snap applies (Etcher, Proton Pass, pass-cli, grok-bot, Standard Notes, opencode)
 
 ## Install layout
 
@@ -71,19 +71,21 @@ Each app uses one install path:
 
 ### Package lists (`install/packages/`)
 
-| File                           | Contents                                                                             |
-| ------------------------------ | ------------------------------------------------------------------------------------ |
-| `base.packages`                | CLI and security tools (bat, gh, jq, ripgrep, tldr/tealdeer, ufw, nmap, exiftool, …) |
-| `shell.packages`               | zsh, tmux, fonts, plugins                                                            |
-| `media.packages`               | vlc, ffmpeg, gstreamer                                                               |
-| `desktop.packages`             | GNOME Tweaks, shell extensions                                                       |
-| `productivity.packages`        | LibreOffice, KeePassXC, Redshift, Flameshot                                          |
-| `lsp.packages`                 | Mason LSP runtimes (Go, Ruby, PHP, Lua, …)                                           |
-| `lsp-optional.packages`        | Julia (skipped when unavailable on apt)                                              |
-| `dev.packages`                 | Python (Neovim comes from the official GitHub release)                               |
-| `fastfetch.packages`           | fastfetch (PPA)                                                                      |
-| `third-party-cli.packages`     | Docker CE/Compose, Node.js (NodeSource)                                              |
-| `third-party-desktop.packages` | Brave, Bruno, Signal Desktop, appindicator libs                                      |
+| File                           | Contents                                                                                                         |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `base.packages`                | CLI and security tools (bat, gh, jq, ripgrep, tldr/tealdeer, ufw, nmap, exiftool, age, yamllint, libfuse2t64, …) |
+| `shell.packages`               | zsh, tmux, fonts, plugins                                                                                        |
+| `media.packages`               | vlc, ffmpeg, gstreamer                                                                                           |
+| `desktop.packages`             | GNOME Tweaks, shell extensions, extension tooling                                                                |
+| `input-methods.packages`       | Cangjie/Chewing/Pinyin IME tables (desktop; input-source gsettings stay manual)                                  |
+| `productivity.packages`        | LibreOffice, KeePassXC, Redshift, Flameshot                                                                      |
+| `lsp.packages`                 | Mason LSP runtimes (Go, Ruby, PHP, Lua, …)                                                                       |
+| `lsp-optional.packages`        | Julia (skipped when unavailable on apt)                                                                          |
+| `dev.packages`                 | Python + pipx (Neovim comes from the official GitHub release)                                                    |
+| `dev-optional.packages`        | python3-neovim fallback for pre-26.04 releases                                                                   |
+| `fastfetch.packages`           | fastfetch (PPA)                                                                                                  |
+| `third-party-cli.packages`     | Docker CE/Compose, Node.js (NodeSource)                                                                          |
+| `third-party-desktop.packages` | Brave, Bruno, Signal Desktop, appindicator libs                                                                  |
 
 ### Apps (`install/apps/`)
 
@@ -93,11 +95,17 @@ not enough. Neovim, fzf, lazygit, lazydocker, and yazi install from their offici
 GitHub releases (`apps/neovim.sh`, `apps/fzf.sh`, `apps/lazygit.sh`,
 `apps/lazydocker.sh`, `apps/yazi.sh`). fastfetch comes from a PPA, with the
 official GitHub `.deb` as fallback (`apps/fastfetch.sh`) for Launchpad outages.
+grok-bot installs its `.deb` straight from the vendor apt repo
+(`apps/grok-bot.sh`; the app manages its own apt source list, so it is
+intentionally absent from `install/repos/manifest`), Standard Notes downloads the
+official AppImage into `~/AppImages` (`apps/standard-notes.sh`, needs
+`libfuse2t64`), and `apps/flathub.sh` configures the flathub remote.
 
 ### Development (`install/dev/`)
 
-Node.js (NodeSource 24.x), nvm, Docker CE + Compose, rustup, Solargraph gem, Semgrep,
-Vue CLI, Cursor Agent CLI.
+Node.js (NodeSource 24.x), nvm, Docker CE + Compose, rustup, Solargraph gem, Semgrep
+(pipx; PEP 668 blocks `pip3 install --user` on 24.04+), Vue CLI, Cursor Agent CLI,
+opencode CLI (`~/.opencode/bin`, PATH wired by the dotfiles `.zshrc`).
 
 The opencode config in [dotfiles](https://github.com/garretpatten/dotfiles) uses
 Google's official remote Google Workspace MCP servers (Calendar, People, Tasks); their
@@ -113,23 +121,35 @@ manually, so no local server checkout is provisioned.
 
 These are **not** provisioned by this repo (remove from old notes or other dotfiles if you still expect them):
 
-| Removed / never included                    | Notes                                                         |
-| ------------------------------------------- | ------------------------------------------------------------- |
-| **Postman**                                 | Replaced by **Bruno**                                         |
-| **Sourcegraph CLI (`sg`)**                  | Removed; use Bruno or other tooling                           |
-| **Spotify**                                 | Not provisioned; install manually if needed                   |
-| GNOME apps via random snaps                 | Not provisioned                                               |
-| Full IDE bundles (VS Code, JetBrains, etc.) | Dotfiles may reference extensions; install editors separately |
-| 1Password, Bitwarden, etc.                  | Use Proton Pass / KeePassXC paths above                       |
+| Removed / never included                    | Notes                                                                                                                                         |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Postman**                                 | Replaced by **Bruno**                                                                                                                         |
+| **Sourcegraph CLI (`sg`)**                  | Removed; use Bruno or other tooling (remove stale `/usr/local/bin/sg` by hand)                                                                |
+| **Spotify**                                 | Not provisioned; install manually if needed                                                                                                   |
+| GNOME apps via random snaps                 | Not provisioned (Firefox stays the Ubuntu default snap)                                                                                       |
+| Full IDE bundles (VS Code, JetBrains, etc.) | Dotfiles may reference extensions; install editors separately                                                                                 |
+| 1Password, Bitwarden, etc.                  | Use Proton Pass / KeePassXC paths above                                                                                                       |
+| `favorite-apps` gsettings                   | Machine-specific PWA/desktop IDs; set favorites manually                                                                                      |
+| grok-bot Python runtime                     | pip `--user` deps under `~/.grokbot` are grok-bot-managed; never provisioned (same for `~/.config/age`, GPG keys, `~/.ssh`, browser profiles) |
+| Chinese IME input sources                   | IME packages are provisioned; `input-sources` gsettings stay manual (reference keeps `xkb us`)                                                |
 
 ## Configuration (`src/scripts/config/`)
 
 Symlinks and settings from `src/dotfiles` (submodule, read-only): `config/dotfiles.sh`
 symlinks each `config/<app>/` tree under `~/.config/` (including `zsh/` for OS-specific
-shell snippets); copies for shell home files and VS Code settings. Covers Neovim, btop,
-fastfetch, Kitty/Alacritty/Ghostty, Git, GNOME gsettings (skipped in CI without a GNOME
-session; 6 static workspaces switched with `Ctrl+1`–`Ctrl+6`), UFW defaults and rules
-(LocalSend, Docker DNS, ufw-docker), home directory layout.
+shell snippets); copies for shell home files (`.zshrc`, `.zshenv`, `.tmux.conf`),
+VS Code settings, the reference wallpaper, and package-supply-chain cooldowns
+(`~/.npmrc`, `~/.bundle/config`, `~/.cargo/config.toml`). Covers Neovim, btop,
+fastfetch, Kitty/Alacritty/Ghostty, Git (signed commits, `gh` credential helper,
+githooks), GNOME gsettings — skipped in CI without a GNOME session; every call is
+guarded so missing schemas/keys log a loud skip instead of failing silently —
+with 6 static workspaces switched with `Ctrl+1`–`Ctrl+6`, break reminders, power
+and night-light settings, the reference shell-extension set (user-theme,
+drive-menu, ding, tiling-assistant, blur-my-shell, ubuntu-appindicators; Ubuntu
+dock disabled; blur-my-shell installs from its GitHub release because apt does
+not carry it), and `~/.config/user-dirs.dirs` pins that keep Music/Public/Templates
+from regenerating. UFW defaults and rules (LocalSend, Docker DNS, ufw-docker)
+and the home directory layout round it out.
 
 ## Testing
 

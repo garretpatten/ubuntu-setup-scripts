@@ -1,2 +1,10 @@
+# GNOME extension tooling and shells (drive-menu/user-theme arrive as
+# Recommends on a desktop install; the scripts use --no-install-recommends,
+# so they are pinned explicitly).
+gnome-browser-connector
+gnome-shell-extension-drive-menu
+gnome-shell-extension-manager
+gnome-shell-extension-user-theme
 gnome-shell-extensions
+gnome-shell-ubuntu-extensions
 gnome-tweaks
