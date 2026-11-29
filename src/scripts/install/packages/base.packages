@@ -1,5 +1,6 @@
 # CLI, security, and general apt tools (universe/main). Preflight installs git/curl first.
 
+age
 bat
 btop
 eza
@@ -12,6 +13,7 @@ htop
 jq
 make
 libimage-exiftool-perl
+libfuse2t64
 libsecret-1-0
 libsecret-1-dev
 nmap
@@ -28,4 +30,5 @@ unzip
 vim
 whois
 wget
+yamllint
 zoxide

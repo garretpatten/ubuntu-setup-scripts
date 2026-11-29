@@ -88,8 +88,9 @@ find src/scripts -name '*.sh' -print0 | xargs -0 shellcheck -x
 ### Other CI linters
 
 `.github/workflows/quality-checks.yaml` also runs Prettier, markdownlint, and yamllint on
-pull requests. Prettier and markdownlint are installed via `npm ci`; yamllint is a Python
-tool. Run the relevant tools when you touch those file types:
+pull requests. Prettier and markdownlint are installed via `npm ci`; yamllint is
+provisioned by these scripts (`packages/base.packages`) and is also pip-installable.
+Run the relevant tools when you touch those file types:
 
 ```bash
 npm ci

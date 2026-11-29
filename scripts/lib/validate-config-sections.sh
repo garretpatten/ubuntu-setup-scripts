@@ -2,6 +2,10 @@
 # Shared config validation sections used by validate-config*.sh.
 # Sourcing scripts are expected to source validate-common.sh first.
 
+# Literal "$HOME" appears on purpose in expected-value strings (XDG pin
+# checks); SC2016 would flag every one of them.
+# shellcheck disable=SC2016
+
 validate_config_dotfiles() {
     section 'Dotfiles'
     check_path dotfiles-nvim "$HOME/.config/nvim"
@@ -12,6 +16,15 @@ validate_config_dotfiles() {
     check_path dotfiles-ghostty "$HOME/.config/ghostty"
     check_path dotfiles-zsh "$HOME/.config/zsh"
     check_path dotfiles-zsh-ubuntu "$HOME/.config/zsh/ubuntu.zsh"
+    check_path dotfiles-alacritty "$HOME/.config/alacritty"
+    check_path dotfiles-kitty "$HOME/.config/kitty"
+    check_path dotfiles-lazygit "$HOME/.config/lazygit"
+    check_path dotfiles-yazi "$HOME/.config/yazi"
+    check_path dotfiles-uv "$HOME/.config/uv"
+    check_path dotfiles-pip "$HOME/.config/pip"
+    check_path dotfiles-oh-my-posh "$HOME/.config/oh-my-posh"
+    check_path dotfiles-opencode "$HOME/.config/opencode"
+    check_path dotfiles-githooks "$HOME/.config/githooks"
     check_path zshrc "$HOME/.zshrc"
     validate_config_cooldown_configs
 }
@@ -42,6 +55,12 @@ validate_config_cooldown_configs() {
     else
         fail cooldown-cargo-age 'expected global-min-publish-age in ~/.cargo/config.toml'
     fi
+    check_path cooldown-bundle-config "$HOME/.bundle/config"
+    if grep -q 'BUNDLE_COOLDOWN' "$HOME/.bundle/config" 2>/dev/null; then
+        pass cooldown-bundle-age 'BUNDLE_COOLDOWN in ~/.bundle/config'
+    else
+        fail cooldown-bundle-age 'expected BUNDLE_COOLDOWN in ~/.bundle/config'
+    fi
 }
 
 validate_config_tmux() {
@@ -56,6 +75,35 @@ validate_config_home() {
     check_path screenshots-dir "$HOME/Pictures/Screenshots"
     check_path projects-personal "$HOME/Projects/personal"
     check_path hacking-dir "$HOME/Hacking"
+    check_path wallpaper "$HOME/.local/share/backgrounds/2026-06-05-20-22-40-trees-and-greenery-forest.png"
+    check_path user-dirs "$HOME/.config/user-dirs.dirs"
+    if grep -qF 'XDG_MUSIC_DIR="$HOME/"' "$HOME/.config/user-dirs.dirs" 2>/dev/null; then
+        pass user-dirs-music 'XDG_MUSIC_DIR="$HOME/"'
+    else
+        fail user-dirs-music 'expected XDG_MUSIC_DIR="$HOME/" in ~/.config/user-dirs.dirs'
+    fi
+    if grep -qF 'XDG_TEMPLATES_DIR="$HOME/"' "$HOME/.config/user-dirs.dirs" 2>/dev/null; then
+        pass user-dirs-templates 'XDG_TEMPLATES_DIR="$HOME/"'
+    else
+        fail user-dirs-templates 'expected XDG_TEMPLATES_DIR="$HOME/" in ~/.config/user-dirs.dirs'
+    fi
+    if grep -qF 'XDG_PUBLICSHARE_DIR="$HOME/"' "$HOME/.config/user-dirs.dirs" 2>/dev/null; then
+        pass user-dirs-publicshare 'XDG_PUBLICSHARE_DIR="$HOME/"'
+    else
+        fail user-dirs-publicshare 'expected XDG_PUBLICSHARE_DIR="$HOME/" in ~/.config/user-dirs.dirs'
+    fi
+}
+
+# Home shell files provisioned from the dotfiles submodule.
+validate_config_home_files() {
+    section 'Home shell files'
+    check_path zshenv "$HOME/.zshenv"
+    check_path tmux-conf "$HOME/.tmux.conf"
+    if grep -q 'source-file ~/.config/tmux/includes/base.conf' "$HOME/.tmux.conf" 2>/dev/null; then
+        pass tmux-conf-source 'source-file ~/.config/tmux/includes/base.conf'
+    else
+        fail tmux-conf-source 'expected source-file ~/.config/tmux/includes/base.conf in ~/.tmux.conf'
+    fi
 }
 
 validate_config_git() {
@@ -66,6 +114,27 @@ validate_config_git() {
         pass git-credential-helper 'ready for next commit (name and PAT at push)'
     else
         fail git-credential-helper "git config --global credential.helper $credential_helper"
+    fi
+    if git config --global --get core.hooksPath >/dev/null 2>&1; then
+        pass git-hooks-path "$(git config --global --get core.hooksPath)"
+    else
+        fail git-hooks-path 'git config --global core.hooksPath'
+    fi
+    if [[ "$(git config --global --get commit.gpgsign 2>/dev/null)" == 'true' ]]; then
+        pass git-commit-signing 'commit.gpgsign true'
+    else
+        fail git-commit-signing 'git config --global commit.gpgsign true'
+    fi
+    if [[ "$(git config --global --get user.signingkey 2>/dev/null)" == '64E5152761C10A3B' ]]; then
+        pass git-signingkey 'user.signingkey set'
+    else
+        fail git-signingkey 'git config --global user.signingkey'
+    fi
+    if git config --global --get-all credential.https://github.com.helper 2>/dev/null |
+        grep -qxF '!/usr/bin/gh auth git-credential'; then
+        pass git-gh-helper 'gh auth git-credential for https://github.com'
+    else
+        fail git-gh-helper 'git config credential.https://github.com.helper "!/usr/bin/gh auth git-credential"'
     fi
 }
 
@@ -145,6 +214,44 @@ validate_config_gnome_workspaces() {
         pass workspace-keybindings 'switch-to-workspace-1..6 -> Ctrl+1..6'
     else
         fail workspace-keybindings "missing Ctrl bindings for workspace(s):$missing"
+    fi
+}
+
+# GNOME-session-gated value checks (CI has no session and skips cleanly).
+# Expected values mirror the reference machine's dconf dump.
+validate_config_gnome_settings() {
+    local dir
+    dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    # shellcheck source=../../src/scripts/lib/gnome-session.sh
+    source "$dir/../../src/scripts/lib/gnome-session.sh"
+
+    if ! gnome_session_active 2>/dev/null; then
+        pass gnome-settings 'skipped: no GNOME session'
+        return 0
+    fi
+    if ! command -v gsettings >/dev/null 2>&1 || [[ ! -S "/run/user/$(id -u)/bus" ]]; then
+        pass gnome-settings 'skipped: gsettings unavailable'
+        return 0
+    fi
+
+    section 'GNOME settings'
+    check_gsetting gnome-clock-format org.gnome.desktop.interface clock-format "'24h'"
+    check_gsetting gnome-gtk-theme org.gnome.desktop.interface gtk-theme "'Yaru-blue-dark'"
+    check_gsetting gnome-button-layout org.gnome.desktop.wm.preferences button-layout "':minimize,maximize,close'"
+    check_gsetting gnome-idle-delay org.gnome.desktop.session idle-delay 'uint32 0'
+    check_gsetting gnome-power-idle-dim org.gnome.settings-daemon.plugins.power idle-dim 'false'
+    check_gsetting gnome-power-ac-type org.gnome.settings-daemon.plugins.power sleep-inactive-ac-type "'nothing'"
+    check_gsetting gnome-break-eyesight org.gnome.desktop.break-reminders.eyesight play-sound 'true'
+    check_gsetting gnome-break-interval org.gnome.desktop.break-reminders.movement interval-seconds 'uint32 1800'
+    check_gsetting gnome-screen-time org.gnome.desktop.screen-time-limits daily-limit-seconds 'uint32 28800'
+    check_gsetting gnome-location org.gnome.system.location enabled 'false'
+
+    local wallpaper_uri
+    wallpaper_uri="$(gsettings get org.gnome.desktop.background picture-uri 2>/dev/null)"
+    if [[ "$wallpaper_uri" == *"file://$HOME/.local/share/backgrounds/"* ]]; then
+        pass gnome-wallpaper "$wallpaper_uri"
+    else
+        fail gnome-wallpaper "picture-uri should point into $HOME/.local/share/backgrounds/"
     fi
 }
 

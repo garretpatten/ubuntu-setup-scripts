@@ -12,11 +12,13 @@ source "$(dirname "$0")/lib/validate-config-sections.sh"
 validate_config_dotfiles
 validate_config_tmux
 validate_config_home
+validate_config_home_files
 
 section 'System'
 validate_config_system_core
 validate_config_apt_cooldown
 validate_config_gnome_workspaces
+validate_config_gnome_settings
 # UFW is skipped in config-only runs because ufw is installed by the install scripts.
 
 # Git credential helper is skipped: it depends on install/dev/git-credential-libsecret.sh.
