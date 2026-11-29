@@ -36,7 +36,7 @@ set_gsetting() {
         echo "WARN: failed to set $schema_arg $key" >&2
 }
 
-# Vendored in the dotfiles repo and copied by config/dotfiles.manifest.
+# Downloaded from garretpatten/wallpapers by config/dotfiles.manifest (pinned commit + sha256).
 wallpaper="file://$HOME/.local/share/backgrounds/2026-06-05-20-22-40-trees-and-greenery-forest.png"
 
 set_gsetting org.gnome.desktop.interface color-scheme prefer-dark

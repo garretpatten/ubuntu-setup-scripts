@@ -4,6 +4,8 @@
 setup() {
     load ../helpers/setup
     common_setup
+    # shellcheck source=../../src/scripts/lib/download.sh
+    source "$REAL_SCRIPTS_DIR/lib/download.sh"
     # shellcheck source=../../src/scripts/lib/dotfiles-install.sh
     source "$REAL_SCRIPTS_DIR/lib/dotfiles-install.sh"
 
@@ -106,4 +108,68 @@ teardown() {
     assert_file_exists "$HOME/.gitconfig"
     assert_file_exists "$HOME/.zshrc"
     assert_file_contains "$HOME/.zshrc" "zshrc fixture"
+}
+
+@test "install_dotfiles_from_manifest downloads url entries" {
+    run install_dotfiles_from_manifest "$FIXTURES_DIR/dotfiles.manifest"
+    assert_success
+    assert_file_exists "$HOME/.local/share/backgrounds/test-wallpaper.png"
+    assert_file_contains "$HOME/.local/share/backgrounds/test-wallpaper.png" "stub body"
+}
+
+@test "install_dotfiles_from_manifest fails when a url entry fails verification" {
+    manifest="$SANDBOX/bad.manifest"
+    printf 'url https://wallpaper.invalid/wallpaper.png %s ~/backgrounds.png\n' \
+        "0000000000000000000000000000000000000000000000000000000000000000" >"$manifest"
+    run install_dotfiles_from_manifest "$manifest"
+    assert_failure
+    assert_file_not_exists "$HOME/backgrounds.png"
+}
+
+@test "download_dotfile_url downloads and verifies the pinned content" {
+    expected="$(printf 'stub body\n' | sha256sum | awk '{print $1}')"
+    run download_dotfile_url https://wallpaper.invalid/wallpaper.png "$expected" \
+        ~/.local/share/backgrounds/wallpaper.png
+    assert_success
+    assert_file_exists "$HOME/.local/share/backgrounds/wallpaper.png"
+    assert_file_contains "$HOME/.local/share/backgrounds/wallpaper.png" "stub body"
+    assert_stub_call "curl .*wallpaper\\.invalid"
+}
+
+@test "download_dotfile_url skips the download when the destination matches" {
+    expected="$(printf 'stub body\n' | sha256sum | awk '{print $1}')"
+    mkdir -p "$HOME/.local/share/backgrounds"
+    printf 'stub body\n' >"$HOME/.local/share/backgrounds/wallpaper.png"
+    run download_dotfile_url https://wallpaper.invalid/wallpaper.png "$expected" \
+        ~/.local/share/backgrounds/wallpaper.png
+    assert_success
+    assert_file_contains "$HOME/.local/share/backgrounds/wallpaper.png" "stub body"
+    refute_stub_call "curl"
+}
+
+@test "download_dotfile_url replaces a corrupted destination" {
+    expected="$(printf 'stub body\n' | sha256sum | awk '{print $1}')"
+    mkdir -p "$HOME/.local/share/backgrounds"
+    printf 'corrupted\n' >"$HOME/.local/share/backgrounds/wallpaper.png"
+    run download_dotfile_url https://wallpaper.invalid/wallpaper.png "$expected" \
+        ~/.local/share/backgrounds/wallpaper.png
+    assert_success
+    assert_file_contains "$HOME/.local/share/backgrounds/wallpaper.png" "stub body"
+}
+
+@test "download_dotfile_url fails on a checksum mismatch" {
+    run download_dotfile_url https://wallpaper.invalid/wallpaper.png \
+        0000000000000000000000000000000000000000000000000000000000000000 \
+        ~/.local/share/backgrounds/wallpaper.png
+    assert_failure
+    assert_file_not_exists "$HOME/.local/share/backgrounds/wallpaper.png"
+}
+
+@test "download_dotfile_url fails when the download fails" {
+    export CURL_STUB_MODE=fail
+    run download_dotfile_url https://wallpaper.invalid/wallpaper.png \
+        "$(printf 'stub body\n' | sha256sum | awk '{print $1}')" \
+        ~/.local/share/backgrounds/wallpaper.png
+    assert_failure
+    assert_file_not_exists "$HOME/.local/share/backgrounds/wallpaper.png"
 }
