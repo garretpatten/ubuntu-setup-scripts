@@ -1,11 +1,15 @@
-# File copies only; XDG config dirs are symlinked via link_dotfiles_xdg_config_dirs in dotfiles.sh
+# File copies and pinned url downloads; XDG config dirs are symlinked via link_dotfiles_xdg_config_dirs in dotfiles.sh
 
 # Package supply-chain cooldowns. Copy .cargo/config.toml per file — never
 # symlink the whole .cargo tree (rustup owns ~/.cargo/bin, env, registry).
 file home/.npmrc ~/.npmrc
 file home/.cargo/config.toml ~/.cargo/config.toml
 file home/.bundle/config ~/.bundle/config
-file home/.local/share/backgrounds/2026-06-05-20-22-40-trees-and-greenery-forest.png ~/.local/share/backgrounds/2026-06-05-20-22-40-trees-and-greenery-forest.png
+
+# Wallpaper is not vendored in the dotfiles repo: download it from
+# garretpatten/wallpapers, pinned to a commit, and verify its sha256.
+# Format: url <url> <sha256> <dest>
+url https://raw.githubusercontent.com/garretpatten/wallpapers/bca1a091a57a1abd2ed1c9fc01ea9294bc603c21/images/trees-and-greenery-forest.png 588834e4bbd7dc3727ad81b4e2309c963ff375d62cbde7c7eceb70bce5698bf2 ~/.local/share/backgrounds/2026-06-05-20-22-40-trees-and-greenery-forest.png
 
 file home/.vimrc ~/.vimrc
 file vs-code/settings.json ~/.config/Code/User/settings.json

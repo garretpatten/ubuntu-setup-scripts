@@ -60,17 +60,62 @@ link_dotfiles_xdg_config_dirs() {
     [[ "$failed" -eq 0 ]]
 }
 
+# download_dotfile_url URL SHA256 DEST = download a manifest `url` entry into
+# DEST (after ~ expansion), verifying its sha256. A matching destination is
+# left untouched; a missing or corrupted one is replaced with the pinned
+# content so provisioning stays reproducible. Used for assets that live in
+# their own repository (wallpapers) instead of being vendored in the
+# dotfiles submodule.
+download_dotfile_url() {
+    local url="$1"
+    local expected="$2"
+    local dest actual tmp
+    dest="$(expand_home_path "$3")"
+
+    if [[ -f "$dest" ]]; then
+        actual="$(sha256sum "$dest" | awk '{print $1}')"
+        if [[ "$actual" == "$expected" ]]; then
+            return 0
+        fi
+        echo "WARN: $dest does not match the pinned checksum; re-downloading" >&2
+    fi
+
+    mkdir -p "$(dirname "$dest")"
+    tmp="$(mktemp "${TEMP_DIR:-/tmp}/dotfiles-url.XXXXXX")"
+    if ! download_file "$url" "$tmp"; then
+        rm -f "$tmp"
+        echo "ERROR: download of $url failed" >&2
+        return 1
+    fi
+    actual="$(sha256sum "$tmp" | awk '{print $1}')"
+    if [[ "$actual" != "$expected" ]]; then
+        rm -f "$tmp"
+        echo "ERROR: download of $url failed checksum verification" >&2
+        return 1
+    fi
+    mv "$tmp" "$dest"
+    chmod 644 "$dest"
+}
+
 install_dotfiles_from_manifest() {
     local manifest="$1"
-    local line kind rel_src dest
+    local line kind arg1 arg2 arg3
+    local failed=0
 
     while IFS= read -r line || [[ -n "$line" ]]; do
         [[ "$line" =~ ^[[:space:]]*# ]] && continue
         [[ -z "${line// /}" ]] && continue
 
-        read -r kind rel_src dest <<< "$line"
-        if [[ "$kind" == file ]]; then
-            copy_dotfile_file "$rel_src" "$dest"
-        fi
-    done < "$manifest"
+        read -r kind arg1 arg2 arg3 <<<"$line"
+        case "$kind" in
+        file)
+            copy_dotfile_file "$arg1" "$arg2" || failed=1
+            ;;
+        url)
+            download_dotfile_url "$arg1" "$arg2" "$arg3" || failed=1
+            ;;
+        esac
+    done <"$manifest"
+
+    [[ "$failed" -eq 0 ]]
 }

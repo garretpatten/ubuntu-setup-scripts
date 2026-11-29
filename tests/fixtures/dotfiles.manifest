@@ -1,3 +1,4 @@
-# kind rel_src dest
+# kind args...; see src/scripts/config/dotfiles.manifest for the url format
 file git/gitconfig ~/.gitconfig
 file shell/zshrc ~/.zshrc
+url https://wallpaper.invalid/trees-and-greenery-forest.png 9f3b84215eb3e537097db5ed2958989baabe87f85ba337323c8f539ec6d82b94 ~/.local/share/backgrounds/test-wallpaper.png
