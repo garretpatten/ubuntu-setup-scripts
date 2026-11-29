@@ -87,16 +87,19 @@ find src/scripts -name '*.sh' -print0 | xargs -0 shellcheck -x
 
 ### Other CI linters
 
-`.github/workflows/quality-checks.yaml` also runs Prettier, markdownlint, and yamllint on
-pull requests. Prettier and markdownlint are installed via `npm ci`; yamllint is
-provisioned by these scripts (`packages/base.packages`) and is also pip-installable.
-Run the relevant tools when you touch those file types:
+`.github/workflows/quality-checks.yaml` also runs Prettier, markdownlint, yamllint, and
+shfmt on changed files in pull requests. Prettier and markdownlint are installed via
+`npm ci`; yamllint is provisioned by these scripts (`packages/base.packages`) and is
+also pip-installable; shfmt is not provisioned here — install the CI-pinned version
+with `go install mvdan.cc/sh/v3/cmd/shfmt@v3.10.0`. Run the relevant tools when you
+touch those file types:
 
 ```bash
 npm ci
 npx prettier --check .
 npx markdownlint --ignore node_modules '**/*.md'
 yamllint .
+shfmt -d <changed shell files> # .sh/.bash/.zsh + shebang'd extensionless; shfmt -w fixes
 ```
 
 ### Unit tests
