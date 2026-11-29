@@ -11,6 +11,7 @@ source "$DIR/lib/git-submodules.sh"
 source "$DIR/lib/zsh-login.sh"
 
 ensure_submodules_synced "$PROJECT_ROOT"
+ensure_dotfiles_clone
 ensure_zshrc_login_safe
 
 run_script "$DIR/install/preflight/all.sh"

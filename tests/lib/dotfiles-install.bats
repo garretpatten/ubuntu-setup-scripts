@@ -11,8 +11,9 @@ setup() {
 
     PROJECT_ROOT="$SANDBOX/project"
     export PROJECT_ROOT
-    mkdir -p "$PROJECT_ROOT/src/dotfiles"
-    cp -a "$FIXTURES_DIR/dotfiles/." "$PROJECT_ROOT/src/dotfiles/"
+    # Model the real machine: dotfiles live in a standalone clone under HOME.
+    mkdir -p "$HOME/Projects/dotfiles"
+    cp -a "$FIXTURES_DIR/dotfiles/." "$HOME/Projects/dotfiles/"
     XDG_CONFIG_HOME="$HOME/.config"
     export XDG_CONFIG_HOME
 }
@@ -47,6 +48,36 @@ teardown() {
     assert_output "~someone/file"
 }
 
+@test "dotfiles_root returns the standalone clone at ~/Projects/dotfiles" {
+    run dotfiles_root
+    assert_success
+    assert_equal "$output" "$HOME/Projects/dotfiles"
+}
+
+@test "dotfiles_root clones the dotfiles repo when the clone is missing" {
+    rm -rf "$HOME/Projects/dotfiles"
+    seed="$SANDBOX/dotfiles-seed"
+    cp -a "$FIXTURES_DIR/dotfiles" "$seed"
+    git -C "$seed" init -q
+    git -C "$seed" add -A
+    git -C "$seed" commit -q -m "fixture"
+    printf '[submodule "src/dotfiles"]\n\tpath = src/dotfiles\n\turl = %s\n' "$seed" \
+        >"$PROJECT_ROOT/.gitmodules"
+    run --separate-stderr dotfiles_root
+    assert_success
+    assert_equal "$output" "$HOME/Projects/dotfiles"
+    assert_file_exists "$HOME/Projects/dotfiles/config/btop/btop.conf"
+}
+
+@test "dotfiles_root honors the DOTFILES_HOME override" {
+    DOTFILES_HOME="$SANDBOX/custom-dotfiles"
+    export DOTFILES_HOME
+    mkdir -p "$DOTFILES_HOME"
+    run dotfiles_root
+    assert_success
+    assert_equal "$output" "$SANDBOX/custom-dotfiles"
+}
+
 @test "copy_dotfile_file copies when the destination is missing" {
     run copy_dotfile_file git/gitconfig ~/.gitconfig
     assert_success
@@ -65,7 +96,7 @@ teardown() {
 }
 
 @test "link_dotfiles_xdg_config_dirs no-ops when the config tree is missing" {
-    rm -rf "$PROJECT_ROOT/src/dotfiles/config"
+    rm -rf "$HOME/Projects/dotfiles/config"
     run link_dotfiles_xdg_config_dirs
     assert_success
     assert_dir_not_exists "$XDG_CONFIG_HOME/btop"
@@ -77,7 +108,7 @@ teardown() {
     assert_link_exists "$XDG_CONFIG_HOME/btop"
     assert_link_exists "$XDG_CONFIG_HOME/ghostty"
     assert_file_exists "$XDG_CONFIG_HOME/btop/btop.conf"
-    src_btop="$(cd "$PROJECT_ROOT/src/dotfiles/config/btop" && pwd)"
+    src_btop="$(cd "$HOME/Projects/dotfiles/config/btop" && pwd)"
     assert_equal "$(readlink "$XDG_CONFIG_HOME/btop")" "$src_btop"
 }
 
@@ -94,7 +125,7 @@ teardown() {
 }
 
 @test "link_dotfiles_xdg_config_dirs skips a symlink that already points at the source" {
-    src_btop="$(cd "$PROJECT_ROOT/src/dotfiles/config/btop" && pwd)"
+    src_btop="$(cd "$HOME/Projects/dotfiles/config/btop" && pwd)"
     mkdir -p "$XDG_CONFIG_HOME"
     ln -s "$src_btop" "$XDG_CONFIG_HOME/btop"
     run link_dotfiles_xdg_config_dirs

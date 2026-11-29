@@ -16,21 +16,41 @@ expand_home_path() {
     fi
 }
 
+# dotfiles_root = resolve the checkout that $HOME symlinks must point at: a
+# proper clone of the dotfiles repository at ~/Projects/dotfiles. A missing
+# clone is created from the URL pinned in .gitmodules. The src/dotfiles
+# submodule in this repo is never used as a symlink or copy source.
+dotfiles_root() {
+    local clone="${DOTFILES_HOME:-$HOME/Projects/dotfiles}" url
+    if [[ ! -d "$clone" ]]; then
+        url="$(git -C "$PROJECT_ROOT" config --file .gitmodules --get submodule.src/dotfiles.url)" || {
+            echo "ERROR: cannot read the dotfiles URL from .gitmodules." >&2
+            return 1
+        }
+        mkdir -p "$(dirname "$clone")"
+        echo "==> Cloning dotfiles into $clone..." >&2
+        git clone "$url" "$clone" >&2 || return 1
+    fi
+    printf '%s' "$clone"
+}
+
 copy_dotfile_file() {
     local rel_src="$1"
-    local dest
+    local dest root src
     dest="$(expand_home_path "$2")"
-    local src="$PROJECT_ROOT/src/dotfiles/$rel_src"
+    root="$(dotfiles_root)" || return 1
+    src="$root/$rel_src"
 
     [[ -f "$dest" ]] && return 0
     mkdir -p "$(dirname "$dest")"
     cp "$src" "$dest"
 }
 
-# Symlink src/dotfiles/config/<app>/ → ~/.config/<app>/ (replaces dotfiles setup.sh --link-xdg-config).
+# Symlink <dotfiles clone>/config/<app>/ → ~/.config/<app>/ (replaces dotfiles setup.sh --link-xdg-config).
 link_dotfiles_xdg_config_dirs() {
-    local root="$PROJECT_ROOT/src/dotfiles"
-    local config_dir="$root/config"
+    local root config_dir
+    root="$(dotfiles_root)" || return 1
+    config_dir="$root/config"
     [[ -d "$config_dir" ]] || return 0
 
     shopt -s nullglob

@@ -1,6 +1,7 @@
 #!/bin/bash
 
-home="$PROJECT_ROOT/src/dotfiles/home"
+# Source from the standalone dotfiles clone, not this repo's submodule.
+home="$HOME/Projects/dotfiles/home"
 if [[ ! -f "$HOME/.tmux.conf" ]]; then
     cp "$home/.tmux.conf" "$HOME/.tmux.conf" 2>/dev/null || true
 fi

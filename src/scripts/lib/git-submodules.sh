@@ -25,3 +25,13 @@ ensure_submodules_synced() {
         fi
     )
 }
+
+# Ensure the standalone dotfiles clone exists at ~/Projects/dotfiles. Config
+# symlinks and home-file copies must point at that clone, never at the
+# src/dotfiles submodule. Orchestrators run this before config steps so leaf
+# scripts can rely on the clone being present.
+ensure_dotfiles_clone() {
+    # shellcheck source=dotfiles-install.sh
+    source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dotfiles-install.sh"
+    dotfiles_root >/dev/null
+}

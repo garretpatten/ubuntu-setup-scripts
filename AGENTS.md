@@ -6,9 +6,12 @@ scripts, orchestrated by `master.sh`, `run-install.sh`, and `run-config.sh`.
 shortcuts are `npm run install:cli`, `npm run install:all`, `npm run config`, and
 `npm run all`. The `src/dotfiles` submodule is maintained separately. **Never edit,
 commit, or bump `src/dotfiles` from this repo** unless the user explicitly asks.
-Consume it read-only via `link_dotfiles_xdg_config_dirs` in `config/dotfiles.sh`
-(symlinks each `src/dotfiles/config/<app>/` under `~/.config/`) and targeted file copies.
-`run-config.sh` and `master.sh` initialize/update submodules before running config.
+Consume the dotfiles read-only via `link_dotfiles_xdg_config_dirs` in `config/dotfiles.sh`
+and targeted file copies; both resolve their source with `dotfiles_root`, which ensures a
+proper clone of the dotfiles repository at `~/Projects/dotfiles` (cloned on demand from
+the URL pinned in `.gitmodules`). `~/.config` symlinks and home-file copies must point at
+that clone, **never** at the `src/dotfiles` submodule. `run-config.sh` and `master.sh`
+initialize/update submodules and ensure the dotfiles clone before running config.
 
 ## Repository standards
 
