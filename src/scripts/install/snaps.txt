@@ -1,6 +1,7 @@
 # Snap packages (name [classic])
+# Steam is strictly confined upstream now; --classic would be ignored.
 
 obsidian classic
-steam classic
+steam
 zoom-client classic zoom
 zaproxy classic
