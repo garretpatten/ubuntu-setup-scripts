@@ -12,6 +12,9 @@ proper clone of the dotfiles repository at `~/Projects/dotfiles` (cloned on dema
 the URL pinned in `.gitmodules`). `~/.config` symlinks and home-file copies must point at
 that clone, **never** at the `src/dotfiles` submodule. `run-config.sh` and `master.sh`
 initialize/update submodules and ensure the dotfiles clone before running config.
+Project repositories are cloned into `~/Projects` by `dev/projects.sh`, which delegates
+to the existing `git-scripts/clone-all.sh` from `garretpatten/system-scripts` (bootstrapped
+on demand) rather than maintaining its own repository list.
 
 ## Repository standards
 
@@ -133,31 +136,33 @@ container jobs, not by bats.
 
 ## Layout
 
-| Path                                                        | Role                                                    |
-| ----------------------------------------------------------- | ------------------------------------------------------- |
-| `src/scripts/lib/env.sh`                                    | `PROJECT_ROOT`, `TEMP_DIR`                              |
-| `src/scripts/lib/run.sh`                                    | `run_script` helper (forwards extra args)               |
-| `src/scripts/lib/gnome-session.sh`                          | Skip GNOME config when not on GNOME                     |
-| `src/scripts/lib/zsh-login.sh`                              | `.zshrc` pass-cli guard for provisioning                |
-| `src/scripts/lib/git-submodules.sh`                         | Initialize/update submodules before config              |
-| `src/scripts/install/all.sh`                                | Full install orchestrator (`--cli` for CLI-only)        |
-| `src/scripts/install/cli.sh`                                | Wrapper that runs `install/all.sh --cli`                |
-| `src/scripts/install/packages/*.packages`                   | Apt package lists (one per line)                        |
-| `src/scripts/install/packages/third-party-cli.packages`     | Docker/NodeSource packages for CLI install              |
-| `src/scripts/install/packages/third-party-desktop.packages` | Brave/Bruno/Signal packages for full install            |
-| `src/scripts/install/apps/pass-cli.sh`                      | Proton Pass CLI binary install                          |
-| `src/scripts/lib/apt-packages.sh`                           | `install_apt_packages_from_file` helper                 |
-| `src/scripts/install/`                                      | `packages/`, `apps/`, `dev/`, `shell/`, `post-install/` |
-| `src/scripts/config/<category>/`                            | Dotfiles/GNOME/system config + `all.sh`                 |
-| `scripts/lib/validate-installs-sections.sh`                 | Shared install validation sections                      |
-| `scripts/lib/validate-config-sections.sh`                   | Shared config validation sections                       |
-| `scripts/validate-installs-cli.sh`                          | Validate CLI-only install outcomes                      |
-| `scripts/validate-installs.sh`                              | Validate full install outcomes                          |
-| `scripts/validate-config-only.sh`                           | Validate config-only outcomes                           |
-| `scripts/validate-config.sh`                                | Validate config after full install/master               |
-| `scripts/install-bats.sh`                                   | Install bats-core 1.14.0 and helper libs into `.tools/` |
-| `scripts/check-shellcheck.sh`                               | ShellCheck changed `*.sh`/`*.bash`/`*.zsh`/`*.bats`     |
-| `tests/`                                                    | bats unit tests (see Unit tests above)                  |
+| Path                                                        | Role                                                          |
+| ----------------------------------------------------------- | ------------------------------------------------------------- |
+| `src/scripts/lib/env.sh`                                    | `PROJECT_ROOT`, `TEMP_DIR`                                    |
+| `src/scripts/lib/run.sh`                                    | `run_script` helper (forwards extra args)                     |
+| `src/scripts/lib/gnome-session.sh`                          | Skip GNOME config when not on GNOME                           |
+| `src/scripts/lib/zsh-login.sh`                              | `.zshrc` pass-cli guard for provisioning                      |
+| `src/scripts/lib/git-submodules.sh`                         | Initialize/update submodules before config                    |
+| `src/scripts/lib/projects.sh`                               | `run_clone_all` — clone garretpatten repos via system-scripts |
+| `src/scripts/install/all.sh`                                | Full install orchestrator (`--cli` for CLI-only)              |
+| `src/scripts/install/cli.sh`                                | Wrapper that runs `install/all.sh --cli`                      |
+| `src/scripts/install/packages/*.packages`                   | Apt package lists (one per line)                              |
+| `src/scripts/install/packages/third-party-cli.packages`     | Docker/NodeSource packages for CLI install                    |
+| `src/scripts/install/packages/third-party-desktop.packages` | Brave/Bruno/Signal packages for full install                  |
+| `src/scripts/install/apps/pass-cli.sh`                      | Proton Pass CLI binary install                                |
+| `src/scripts/install/dev/projects.sh`                       | Clone all garretpatten repos into `~/Projects`                |
+| `src/scripts/lib/apt-packages.sh`                           | `install_apt_packages_from_file` helper                       |
+| `src/scripts/install/`                                      | `packages/`, `apps/`, `dev/`, `shell/`, `post-install/`       |
+| `src/scripts/config/<category>/`                            | Dotfiles/GNOME/system config + `all.sh`                       |
+| `scripts/lib/validate-installs-sections.sh`                 | Shared install validation sections                            |
+| `scripts/lib/validate-config-sections.sh`                   | Shared config validation sections                             |
+| `scripts/validate-installs-cli.sh`                          | Validate CLI-only install outcomes                            |
+| `scripts/validate-installs.sh`                              | Validate full install outcomes                                |
+| `scripts/validate-config-only.sh`                           | Validate config-only outcomes                                 |
+| `scripts/validate-config.sh`                                | Validate config after full install/master                     |
+| `scripts/install-bats.sh`                                   | Install bats-core 1.14.0 and helper libs into `.tools/`       |
+| `scripts/check-shellcheck.sh`                               | ShellCheck changed `*.sh`/`*.bash`/`*.zsh`/`*.bats`           |
+| `tests/`                                                    | bats unit tests (see Unit tests above)                        |
 
 ## Commits
 
