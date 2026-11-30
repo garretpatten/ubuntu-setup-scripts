@@ -140,21 +140,21 @@ while IFS= read -r -d '' css; do
     grep -q '#lockDialogGroup' "$css" || continue
     awk '
         {
-          if (skip) {
-            if ($0 ~ /}/) skip = 0
-            next
-          }
-          if (!replaced && $0 ~ /#lockDialogGroup/) {
-            print "#lockDialogGroup {"
-            print "  background: url(resource:///org/gnome/shell/theme/wallpaper.png);"
-            print "  background-size: cover;"
-            print "  background-repeat: no-repeat;"
-            print "  background-color: #222222; }"
-            replaced = 1
-            if ($0 !~ /}/) skip = 1
-            next
-          }
-          print
+            if (skip) {
+                if ($0 ~ /}/) skip = 0
+                next
+            }
+            if (!replaced && $0 ~ /#lockDialogGroup/) {
+                print "#lockDialogGroup {"
+                print "  background: url(resource:///org/gnome/shell/theme/wallpaper.png);"
+                print "  background-size: cover;"
+                print "  background-repeat: no-repeat;"
+                print "  background-color: #222222; }"
+                replaced = 1
+                if ($0 !~ /}/) skip = 1
+                next
+            }
+            print
         }
     ' "$css" >"${css}.patched" &&
         mv "${css}.patched" "$css"
