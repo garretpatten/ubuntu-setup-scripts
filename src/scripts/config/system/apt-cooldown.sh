@@ -9,7 +9,7 @@ if [[ "$apt_os_version" != 24.04 && "$apt_os_version" != 26.04 ]]; then
     exit 0
 fi
 
-# Source from the standalone dotfiles clone, not this repo's submodule.
+# Source from the standalone dotfiles clone at ~/Projects/dotfiles.
 cooldown_src="$HOME/Projects/dotfiles/system/apt-cooldown"
 [[ -d "$cooldown_src" ]] || exit 1
 

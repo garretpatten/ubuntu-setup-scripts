@@ -18,20 +18,25 @@ expand_home_path() {
 
 # dotfiles_root = resolve the checkout that $HOME symlinks must point at: a
 # proper clone of the dotfiles repository at ~/Projects/dotfiles. A missing
-# clone is created from the URL pinned in .gitmodules. The src/dotfiles
-# submodule in this repo is never used as a symlink or copy source.
+# clone is created from the canonical repository URL. Overrides are for
+# tests: DOTFILES_REPO swaps the source, DOTFILES_HOME the destination.
 dotfiles_root() {
-    local clone="${DOTFILES_HOME:-$HOME/Projects/dotfiles}" url
+    local clone="${DOTFILES_HOME:-$HOME/Projects/dotfiles}"
+    local repo="${DOTFILES_REPO:-https://github.com/garretpatten/dotfiles.git}"
+
     if [[ ! -d "$clone" ]]; then
-        url="$(git -C "$PROJECT_ROOT" config --file .gitmodules --get submodule.src/dotfiles.url)" || {
-            echo "ERROR: cannot read the dotfiles URL from .gitmodules." >&2
-            return 1
-        }
         mkdir -p "$(dirname "$clone")"
         echo "==> Cloning dotfiles into $clone..." >&2
-        git clone "$url" "$clone" >&2 || return 1
+        git clone "$repo" "$clone" >&2 || return 1
     fi
     printf '%s' "$clone"
+}
+
+# ensure_dotfiles_clone = make sure the standalone dotfiles clone exists
+# before config steps run. Orchestrators call this up front so leaf scripts
+# can rely on the clone being present.
+ensure_dotfiles_clone() {
+    dotfiles_root >/dev/null
 }
 
 copy_dotfile_file() {

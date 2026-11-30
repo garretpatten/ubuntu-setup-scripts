@@ -61,12 +61,15 @@ teardown() {
     git -C "$seed" init -q
     git -C "$seed" add -A
     git -C "$seed" commit -q -m "fixture"
-    printf '[submodule "src/dotfiles"]\n\tpath = src/dotfiles\n\turl = %s\n' "$seed" \
-        >"$PROJECT_ROOT/.gitmodules"
-    run --separate-stderr dotfiles_root
+    DOTFILES_REPO="$seed" run --separate-stderr dotfiles_root
     assert_success
     assert_equal "$output" "$HOME/Projects/dotfiles"
     assert_file_exists "$HOME/Projects/dotfiles/config/btop/btop.conf"
+}
+
+@test "ensure_dotfiles_clone succeeds when the clone exists" {
+    run ensure_dotfiles_clone
+    assert_success
 }
 
 @test "dotfiles_root honors the DOTFILES_HOME override" {
