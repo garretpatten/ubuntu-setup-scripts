@@ -1,0 +1,130 @@
+#!/bin/bash
+# Fake gsettings for unit tests: log invocations and answer schema/key
+# lookups from a fixed table so gnome-gsettings.sh can run without a real
+# GNOME session.
+#
+# GSETTINGS_STUB_MODE:
+#   full (default) - the table below answers every lookup
+#   absent         - no schemas at all (callers skip cleanly)
+# GSETTINGS_STUB_MISSING_SCHEMAS - space-separated schemas treated as absent
+# GSETTINGS_STUB_MISSING_KEYS    - space-separated keys that list-keys omits
+echo "gsettings $*" >>"${STUB_CALL_LOG:-/dev/null}"
+
+schemas='org.gnome.desktop.background
+org.gnome.desktop.break-reminders.eyesight
+org.gnome.desktop.break-reminders.movement
+org.gnome.desktop.interface
+org.gnome.desktop.peripherals.keyboard
+org.gnome.desktop.peripherals.mouse
+org.gnome.desktop.peripherals.touchpad
+org.gnome.desktop.privacy
+org.gnome.desktop.screensaver
+org.gnome.desktop.search-providers
+org.gnome.desktop.session
+org.gnome.desktop.sound
+org.gnome.desktop.screen-time-limits
+org.gnome.desktop.wm.keybindings
+org.gnome.desktop.wm.preferences
+org.gnome.mutter
+org.gnome.mutter.keybindings
+org.gnome.nautilus.icon-view
+org.gnome.nautilus.preferences
+org.gnome.settings-daemon.plugins.color
+org.gnome.settings-daemon.plugins.power
+org.gnome.system.location'
+relocatable='org.gnome.settings-daemon.global-shortcuts
+org.gnome.settings-daemon.global-shortcuts.application'
+# Union of the keys gnome-gsettings.sh sets; one list answers list-keys for
+# any schema. New settings in the script only skip loudly, never fail.
+keys='accent-color
+always-use-location-entry
+applications
+button-layout
+clock-format
+clock-show-date
+clock-show-weekday
+color-scheme
+daily-limit-seconds
+default-folder-viewer
+default-zoom-level
+delay
+disable-external
+duration-seconds
+dynamic-workspaces
+edge-tiling
+enable-animations
+enabled
+event-sounds
+gtk-theme
+icon-theme
+idle-activation-enabled
+idle-delay
+idle-dim
+interval-seconds
+lock-delay
+lock-enabled
+natural-scroll
+night-light-enabled
+night-light-schedule-automatic
+night-light-schedule-from
+night-light-schedule-to
+night-light-temperature
+num-workspaces
+picture-options
+picture-uri
+picture-uri-dark
+play-sound
+power-button-action
+recursive-search
+remember-recent-files
+remove-old-temp-files
+repeat-interval
+report-technical-problems
+show-battery-percentage
+show-hidden-files
+shortcuts
+sleep-inactive-ac-timeout
+sleep-inactive-ac-type
+sleep-inactive-battery-type
+switch-to-workspace-1
+switch-to-workspace-2
+switch-to-workspace-3
+switch-to-workspace-4
+switch-to-workspace-5
+switch-to-workspace-6
+toggle-tiled-left
+toggle-tiled-right
+two-finger-scrolling-enabled'
+
+is_missing() {
+    local item="$1" list="${2:-}"
+    [[ " $list " == *" $item "* ]]
+}
+
+print_list() {
+    # Word splitting is intentional: the lists are newline/space separated.
+    # shellcheck disable=SC2086
+    local item
+    for item in $1; do
+        is_missing "$item" "$2" || printf '%s\n' "$item"
+    done
+}
+
+case "$1" in
+list-schemas | list-relocatable-schemas)
+    if [[ "${GSETTINGS_STUB_MODE:-full}" == 'absent' ]]; then
+        exit 0
+    fi
+    if [[ "$1" == 'list-schemas' ]]; then
+        print_list "$schemas" "${GSETTINGS_STUB_MISSING_SCHEMAS:-}"
+    else
+        print_list "$relocatable" "${GSETTINGS_STUB_MISSING_SCHEMAS:-}"
+    fi
+    ;;
+list-keys)
+    print_list "$keys" "${GSETTINGS_STUB_MISSING_KEYS:-}"
+    ;;
+*)
+    exit 0
+    ;;
+esac

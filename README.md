@@ -24,13 +24,18 @@ bash run-install.sh all # full install (default)
 bash run-config.sh      # config only
 ```
 
-CI runs five jobs on `ubuntu-latest`:
+CI runs six jobs on `ubuntu-latest`:
 
+- `changes`: path detection — do `src/scripts/**`, `scripts/**`, `.gitmodules`, or
+  the workflow itself change?
 - `unit-tests`: ShellCheck on `tests/`, then `bats --recursive tests/`
 - `test-cli`: `run-install.sh cli` → `validate-installs-cli.sh`
 - `test-config`: `run-config.sh` → `validate-config-only.sh`
 - `test-full`: `run-install.sh all` → `validate-installs.sh`
 - `test-master`: `master.sh` → `validate.sh` (full installs + config)
+
+The four provisioning jobs are skipped on PRs that change no provisioning
+inputs; push merges to `master` and a weekly schedule always run the full tier.
 
 Each validation script confirms the expected binaries/packages and config outcomes
 for that run mode. See [Testing](#testing) for the unit vs. container-integration
@@ -178,7 +183,7 @@ npm run test:shell          # or: bats --recursive tests/
 
 `tests/helpers/setup.bash` looks for the helper libraries in `$BATS_LIB_PATH`, `.tools/`, `/usr/lib`, `/usr/local/lib`, and `~/.local/lib`.
 
-On push/PR to `master`, **Test Runner** (`.github/workflows/test-runner.yaml`) runs both layers. The `unit-tests` job ShellChecks `tests/` (including `*.bats` and extensionless stubs, which the shared quality gate does not) and then runs `bats --recursive tests/`.
+On push/PR to `master`, **Test Runner** (`.github/workflows/test-runner.yaml`) runs both layers. The `unit-tests` job ShellChecks `tests/` (including `*.bats` and extensionless stubs, which the shared quality gate does not) and then runs `bats --recursive tests/`. The e2e jobs run on push merges, weekly via schedule, and on PRs that change provisioning inputs (`src/scripts/**`, `scripts/**`, `.gitmodules`, or the workflow itself); other PRs skip them via a `changes` detection job.
 
 Layout:
 

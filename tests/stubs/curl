@@ -13,17 +13,17 @@ output=""
 write_out=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        -o)
-            output="$2"
-            shift 2
-            ;;
-        -w)
-            write_out="$2"
-            shift 2
-            ;;
-        *)
-            shift
-            ;;
+    -o)
+        output="$2"
+        shift 2
+        ;;
+    -w)
+        write_out="$2"
+        shift 2
+        ;;
+    *)
+        shift
+        ;;
     esac
 done
 
@@ -36,23 +36,39 @@ write_body() {
     fi
 }
 
-case "${CURL_STUB_MODE:-success}" in
-    success)
-        write_body
-        ;;
-    empty)
-        if [[ -n "$output" && "$output" != /dev/null ]]; then
-            : >"$output"
-        fi
-        ;;
-    fail)
-        echo "curl: (22) The requested URL returned error: 404" >&2
-        exit 22
-        ;;
-    *)
-        echo "curl stub: unknown CURL_STUB_MODE '${CURL_STUB_MODE}'" >&2
+# Real-artifact mode for leaf-script tests: copy $CURL_STUB_SOURCE (a
+# tarball, zip, or script built in the sandbox) to the -o target so the
+# scripts under test can exercise real tar/unzip/bash payloads.
+copy_body() {
+    if [[ -z "${CURL_STUB_SOURCE:-}" ]]; then
+        echo 'curl stub: CURL_STUB_MODE=copy requires CURL_STUB_SOURCE' >&2
         exit 2
-        ;;
+    fi
+    if [[ -n "$output" && "$output" != /dev/null ]]; then
+        cp -- "$CURL_STUB_SOURCE" "$output"
+    fi
+}
+
+case "${CURL_STUB_MODE:-success}" in
+success)
+    write_body
+    ;;
+copy)
+    copy_body
+    ;;
+empty)
+    if [[ -n "$output" && "$output" != /dev/null ]]; then
+        : >"$output"
+    fi
+    ;;
+fail)
+    echo "curl: (22) The requested URL returned error: 404" >&2
+    exit 22
+    ;;
+*)
+    echo "curl stub: unknown CURL_STUB_MODE '${CURL_STUB_MODE}'" >&2
+    exit 2
+    ;;
 esac
 
 if [[ "$write_out" == *"%{url_effective}"* ]]; then

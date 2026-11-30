@@ -1,0 +1,7 @@
+#!/bin/bash
+# Fake gnome-extensions for unit tests: log invocations. `list` prints
+# nothing (no extensions installed), so gnome-gsettings.sh takes the
+# not-installed branches: it downloads blur-my-shell via the curl stub
+# and skips the per-extension enable loop cleanly.
+echo "gnome-extensions $*" >>"${STUB_CALL_LOG:-/dev/null}"
+exit 0

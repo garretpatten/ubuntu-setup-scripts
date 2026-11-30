@@ -10,6 +10,9 @@ setup() {
     KEYRING_DIR="$SANDBOX/keyrings"
     LIST_DIR="$SANDBOX/lists"
     mkdir -p "$KEYRING_DIR" "$LIST_DIR"
+    # Keep the lib's keyring [[ -f ]] checks inside the sandbox even on
+    # machines where /etc/apt/keyrings is already provisioned.
+    export APT_KEYRINGS_DIR="$KEYRING_DIR"
 }
 
 teardown() {
@@ -163,22 +166,20 @@ STUB
     add_repo_list_if_missing() { echo "list $*" >>"$STUB_CALL_LOG"; }
     run setup_nodesource_repo
     assert_success
-    assert_stub_call '^sudo mkdir -p /etc/apt/keyrings$'
-    assert_stub_call 'keyring https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key /etc/apt/keyrings/nodesource.gpg'
+    assert_stub_call "^sudo mkdir -p $KEYRING_DIR\$"
+    assert_stub_call "keyring https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key $KEYRING_DIR/nodesource\.gpg"
     assert_stub_call 'list /etc/apt/sources.list.d/nodesource.list deb.nodesource.com/node_24.x'
 }
 
 @test "setup_bruno_repo adds the keyring and list when bruno is missing" {
     hide_binary bruno
-    sudo() { echo "sudo $*" >>"$STUB_CALL_LOG"; }
     add_repo_list_if_missing() { echo "list $*" >>"$STUB_CALL_LOG"; }
-    # Override curl|gpg so the hardcoded /etc path is never written.
-    curl() { echo "curl $*" >>"$STUB_CALL_LOG"; printf 'key\n'; }
-    gpg() { echo "gpg $*" >>"$STUB_CALL_LOG"; cat >/dev/null; }
-    chmod() { echo "chmod $*" >>"$STUB_CALL_LOG"; }
     run setup_bruno_repo
     assert_success
+    assert_file_exists "$KEYRING_DIR/bruno.gpg"
+    assert_file_contains "$KEYRING_DIR/bruno.gpg" "stub-keyring"
     assert_stub_call 'curl .*-fsSL https://keyserver.ubuntu.com/'
-    assert_stub_call 'sudo gpg --dearmor -o /etc/apt/keyrings/bruno.gpg'
+    assert_stub_call "sudo gpg --dearmor -o $KEYRING_DIR/bruno\.gpg"
+    assert_stub_call "sudo chmod 644 $KEYRING_DIR/bruno\.gpg"
     assert_stub_call 'list /etc/apt/sources.list.d/bruno.list debian.usebruno.com'
 }

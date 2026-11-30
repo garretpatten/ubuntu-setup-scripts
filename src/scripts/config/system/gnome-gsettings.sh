@@ -7,7 +7,10 @@ source "$(dirname "$0")/../../lib/gnome-session.sh"
 gnome_session_active || exit 0
 
 command -v gsettings >/dev/null 2>&1 || exit 0
-[[ -S "/run/user/$(id -u)/bus" ]] || exit 0
+# Tests override GNOME_BUS_SOCKET so this gate stays inside the sandbox;
+# production defaults to the real per-user session bus socket.
+bus_socket="${GNOME_BUS_SOCKET:-/run/user/$(id -u)/bus}"
+[[ -S "$bus_socket" ]] || exit 0
 gsettings list-schemas 2>/dev/null | grep -qx org.gnome.desktop.interface || exit 0
 
 # shellcheck source=../../lib/download.sh
