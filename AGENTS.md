@@ -96,10 +96,12 @@ shfmt -d <changed shell files> # .sh/.bash/.zsh + shebang'd extensionless; shfmt
 ### Unit tests
 
 `tests/` holds [bats-core](https://github.com/bats-core/bats-core) unit tests for
-`src/scripts/lib/` and `scripts/check-shellcheck.sh`. Install bats locally with
+`src/scripts/lib/`, the `scripts/lib/` validation helpers, and the high-risk leaf
+scripts under `src/scripts/install/` and `src/scripts/config/`. Install bats locally with
 `./scripts/install-bats.sh`, then run `npm run test:shell` or
-`bats --recursive tests/`. Tests sandbox `HOME` and stub apt, sudo, curl, and
-npm; they must not use the network or real credentials.
+`bats --recursive tests/`. Tests sandbox `HOME` and stub apt, add-apt-repository,
+snap, sudo, systemctl, timeout, curl, wget, gpg, dpkg, and lsb_release; they must not
+use the network or real credentials.
 
 `scripts/check-shellcheck.sh` ShellChecks changed `*.sh` / `*.bash` / `*.zsh` /
 `*.bats` files vs `origin/master`. The `unit-tests` job also ShellChecks every
@@ -107,17 +109,27 @@ file under `tests/` (including extensionless stubs, excluding fixtures).
 
 ### Test workflow
 
-`.github/workflows/test-runner.yaml` runs five jobs on `ubuntu-latest`:
+`.github/workflows/test-runner.yaml` runs on every PR to `master`, on pushes to
+`master`, and weekly via schedule:
 
-- `unit-tests`: ShellCheck on `tests/`, then `bats --recursive tests/`
+- `changes`: detects whether the PR touches provisioning inputs
+  (`src/scripts/**`, `scripts/**`, `.gitmodules`, or the workflow itself)
+- `unit-tests`: always runs — ShellCheck on `tests/`, then `bats --recursive tests/`
 - `test-cli`: `run-install.sh cli` → `scripts/validate-installs-cli.sh`
 - `test-config`: `run-config.sh` → `scripts/validate-config-only.sh`
 - `test-full`: `run-install.sh all` → `scripts/validate-installs.sh`
 - `test-master`: `master.sh` → `scripts/validate.sh` (full installs + config)
 
-GNOME gsettings scripts no-op without an active GNOME session. Leaf installers
-under `src/scripts/install/` and `src/scripts/config/` are covered by the
-container jobs, not by bats.
+The e2e jobs are skipped with a job-level `if:` when `changes` reports no
+provisioning changes; skipped jobs report Success, so the required checks in the
+CI ruleset stay satisfied, and push merges and the weekly schedule always run
+the full tier.
+
+GNOME gsettings scripts no-op without an active GNOME session; bats covers the
+branching with a stubbed `gsettings`. Leaf installers under
+`src/scripts/install/` and `src/scripts/config/` are covered by both the
+bats suite (high-risk scripts: URL construction, download-failure handling,
+install-dir logic) and the container jobs.
 
 ## Layout
 

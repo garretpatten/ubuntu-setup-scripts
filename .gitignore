@@ -1,5 +1,6 @@
 # Log files
 setup_summary.txt
+setup_errors.log
 
 # Node
 node_modules/
