@@ -70,6 +70,8 @@ teardown() {
 @test "ensure_dotfiles_clone succeeds when the clone exists" {
     run ensure_dotfiles_clone
     assert_success
+    assert_file_exists "$HOME/.dotfiles_path"
+    assert_file_contains "$HOME/.dotfiles_path" "$HOME/Projects/dotfiles"
 }
 
 @test "dotfiles_root honors the DOTFILES_HOME override" {
@@ -109,10 +111,16 @@ teardown() {
     run link_dotfiles_xdg_config_dirs
     assert_success
     assert_link_exists "$XDG_CONFIG_HOME/btop"
-    assert_link_exists "$XDG_CONFIG_HOME/ghostty"
     assert_file_exists "$XDG_CONFIG_HOME/btop/btop.conf"
     src_btop="$(cd "$HOME/Projects/dotfiles/config/btop" && pwd)"
     assert_equal "$(readlink "$XDG_CONFIG_HOME/btop")" "$src_btop"
+}
+
+@test "link_dotfiles_xdg_config_dirs skips the hybrid apps" {
+    run link_dotfiles_xdg_config_dirs
+    assert_success
+    assert_not_exists "$XDG_CONFIG_HOME/ghostty"
+    assert_not_exists "$XDG_CONFIG_HOME/opencode"
 }
 
 @test "link_dotfiles_xdg_config_dirs backs up an existing directory then symlinks" {
@@ -134,6 +142,82 @@ teardown() {
     run link_dotfiles_xdg_config_dirs
     assert_success
     assert_equal "$(readlink "$XDG_CONFIG_HOME/btop")" "$src_btop"
+}
+
+@test "link_opencode_hybrid links config entries into a real dir" {
+    run link_opencode_hybrid
+    assert_success
+    assert_dir_exists "$XDG_CONFIG_HOME/opencode"
+    assert_link_exists "$XDG_CONFIG_HOME/opencode/AGENTS.md"
+    assert_link_exists "$XDG_CONFIG_HOME/opencode/commands"
+    assert_link_exists "$XDG_CONFIG_HOME/opencode/skills"
+    assert_link_exists "$XDG_CONFIG_HOME/opencode/opencode.jsonc"
+    assert_link_exists "$XDG_CONFIG_HOME/opencode/cli.json"
+}
+
+@test "link_ghostty_hybrid writes a real dir with an entry and themes link" {
+    run link_ghostty_hybrid
+    assert_success
+    assert_dir_exists "$XDG_CONFIG_HOME/ghostty"
+    assert_file_exists "$XDG_CONFIG_HOME/ghostty/config"
+    assert_file_contains "$XDG_CONFIG_HOME/ghostty/config" "config-file = $HOME/Projects/dotfiles/config/ghostty/base.conf"
+    assert_link_exists "$XDG_CONFIG_HOME/ghostty/themes"
+}
+
+@test "link_ghostty_hybrid replaces a whole-dir symlink from an earlier layout" {
+    mkdir -p "$XDG_CONFIG_HOME"
+    ln -s "$HOME/Projects/dotfiles/config/ghostty" "$XDG_CONFIG_HOME/ghostty"
+    run link_ghostty_hybrid
+    assert_success
+    assert_dir_exists "$XDG_CONFIG_HOME/ghostty"
+    assert_file_exists "$XDG_CONFIG_HOME/ghostty/config"
+}
+
+@test "link_dotfile_file symlinks from the clone" {
+    run link_dotfile_file shell/zshrc ~/.zshrc
+    assert_success
+    assert_link_exists "$HOME/.zshrc"
+    assert_file_contains "$HOME/.zshrc" "zshrc fixture"
+}
+
+@test "link_dotfile_file backs up an existing file then links" {
+    printf 'existing\n' >"$HOME/.zshrc"
+    run --separate-stderr link_dotfile_file shell/zshrc ~/.zshrc
+    assert_success
+    assert_link_exists "$HOME/.zshrc"
+    assert_file_contains "$HOME/.zshrc" "zshrc fixture"
+    bak="$(find "$HOME" -maxdepth 1 -name '.zshrc.dotfiles-bak-*')"
+    assert [ -n "$bak" ]
+    assert_file_contains "$bak" "existing"
+}
+
+@test "link_dotfile_file is idempotent for a correct link" {
+    ln -s "$HOME/Projects/dotfiles/shell/zshrc" "$HOME/.zshrc"
+    run link_dotfile_file shell/zshrc ~/.zshrc
+    assert_success
+    assert_equal "$(readlink "$HOME/.zshrc")" "$HOME/Projects/dotfiles/shell/zshrc"
+}
+
+@test "remove_tmux_shim backs up a stale ~/.tmux.conf" {
+    printf 'source-file old\n' >"$HOME/.tmux.conf"
+    run remove_tmux_shim
+    assert_success
+    assert_not_exists "$HOME/.tmux.conf"
+    bak="$(find "$HOME" -maxdepth 1 -name '.tmux.conf.dotfiles-bak-*')"
+    assert [ -n "$bak" ]
+}
+
+@test "remove_tmux_shim no-ops without a shim" {
+    run remove_tmux_shim
+    assert_success
+    assert_not_exists "$HOME/.tmux.conf"
+}
+
+@test "install_dotfiles_from_manifest links link entries" {
+    run install_dotfiles_from_manifest "$FIXTURES_DIR/dotfiles.manifest"
+    assert_success
+    assert_link_exists "$HOME/.gitconfig-link"
+    assert_file_contains "$HOME/.gitconfig-link" "name = Test"
 }
 
 @test "install_dotfiles_from_manifest copies file entries and skips comments" {

@@ -142,11 +142,13 @@ These are **not** provisioned by this repo (remove from old notes or other dotfi
 ## Configuration (`src/scripts/config/`)
 
 Dotfiles live once, as a standalone clone at `~/Projects/dotfiles`. `config/dotfiles.sh`
-symlinks each `config/<app>/` tree under `~/.config/` (including `zsh/` for OS-specific
-shell snippets) and copies shell home files (`.zshrc`, `.zshenv`, `.tmux.conf`) — all
-from that clone, never from a nested copy inside this repository. It also copies
-VS Code settings, the reference wallpaper, and package-supply-chain cooldowns
-(`~/.npmrc`, `~/.bundle/config`, `~/.cargo/config.toml`), and covers Neovim, btop,
+symlinks each state-free `config/<app>/` tree under `~/.config/` (including `zsh/` for
+OS-specific shell snippets), applies the `opencode`/`ghostty` hybrids (runtime state and
+per-OS entry files never whole-dir link), and links shell home files (`.zshrc`,
+`.zshenv`, `.vimrc`) — all from that clone, never from a nested copy inside this
+repository. It also copies VS Code settings, the reference wallpaper, and
+package-supply-chain cooldowns (`~/.bundle/config`; `.npmrc` and `~/.cargo/config.toml`
+link into the clone), and covers Neovim, btop,
 fastfetch, Kitty/Alacritty/Ghostty, Git (signed commits, `gh` credential helper,
 githooks), GNOME gsettings — skipped in CI without a GNOME session; every call is
 guarded so missing schemas/keys log a loud skip instead of failing silently —
