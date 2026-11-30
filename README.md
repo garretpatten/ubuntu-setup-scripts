@@ -12,7 +12,7 @@ orchestrated by `master.sh`.
 npm run all             # install + config
 npm run install:cli     # CLI-only install
 npm run install:all     # full install (CLI + desktop/native)
-npm run config          # config only (ensures submodules are up to date)
+npm run config          # config only (ensures the dotfiles clone is present)
 ```
 
 Direct bash equivalents (from `src/scripts/`):
@@ -46,18 +46,18 @@ Each app uses one install path:
 
 ## Install layout
 
-| Path                          | Role                                                                  |
-| ----------------------------- | --------------------------------------------------------------------- |
-| `install/preflight/`          | apt update, essentials (git, curl, universe), timezone                |
-| `install/all.sh`              | Full install orchestrator (`--cli` for CLI-only mode)                 |
-| `install/cli.sh`              | Thin wrapper that runs `install/all.sh --cli`                         |
-| `install/packages/*.packages` | One apt package per line; installed by `install/all.sh`               |
-| `install/repos/manifest`      | Third-party apt repo definitions consumed by `install/repos/setup.sh` |
-| `install/snaps.txt`           | Snap packages installed by `install/apps/snaps.sh`                    |
-| `install/apps/`               | `.deb` downloads and app-specific installers                          |
-| `install/dev/`                | NodeSource, nvm, LSP language stacks, rustup, gems, pip/npm tools     |
-| `install/shell/`              | Ghostty, Meslo font, Oh My Posh                                       |
-| `install/post-install/`       | apt maintain, Docker service, tldr cache, completion banner           |
+| Path                          | Role                                                                               |
+| ----------------------------- | ---------------------------------------------------------------------------------- |
+| `install/preflight/`          | apt update, essentials (git, curl, universe), timezone                             |
+| `install/all.sh`              | Full install orchestrator (`--cli` for CLI-only mode)                              |
+| `install/cli.sh`              | Thin wrapper that runs `install/all.sh --cli`                                      |
+| `install/packages/*.packages` | One apt package per line; installed by `install/all.sh`                            |
+| `install/repos/manifest`      | Third-party apt repo definitions consumed by `install/repos/setup.sh`              |
+| `install/snaps.txt`           | Snap packages installed by `install/apps/snaps.sh`                                 |
+| `install/apps/`               | `.deb` downloads and app-specific installers                                       |
+| `install/dev/`                | NodeSource, nvm, LSP language stacks, rustup, gems, pip/npm tools, project cloning |
+| `install/shell/`              | Ghostty, Meslo font, Oh My Posh                                                    |
+| `install/post-install/`       | apt maintain, Docker service, tldr cache, completion banner                        |
 
 ### Validation scripts (`scripts/`)
 
@@ -105,7 +105,13 @@ official AppImage into `~/AppImages` (`apps/standard-notes.sh`, needs
 
 Node.js (NodeSource 24.x), nvm, Docker CE + Compose, rustup, Solargraph gem, Semgrep
 (pipx; PEP 668 blocks `pip3 install --user` on 24.04+), Vue CLI, Cursor Agent CLI,
-opencode CLI (`~/.opencode/bin`, PATH wired by the dotfiles `.zshrc`).
+opencode CLI (`~/.opencode/bin`, PATH wired by the dotfiles `.zshrc`), and
+project cloning (`dev/projects.sh`): every non-archived
+[garretpatten](https://github.com/garretpatten) repository — `dotfiles`,
+`wallpapers`, the other setup-script repos, … — is cloned into `~/Projects`
+by delegating to [`git-scripts/clone-all.sh`](https://github.com/garretpatten/system-scripts)
+(bootstrapped on demand), skipping what already exists. `GITHUB_TOKEN` (when
+exported) unlocks private repositories.
 
 The opencode config in [dotfiles](https://github.com/garretpatten/dotfiles) uses
 Google's official remote Google Workspace MCP servers (Calendar, People, Tasks); their
@@ -135,11 +141,12 @@ These are **not** provisioned by this repo (remove from old notes or other dotfi
 
 ## Configuration (`src/scripts/config/`)
 
-Symlinks and settings from `src/dotfiles` (submodule, read-only): `config/dotfiles.sh`
+Dotfiles live once, as a standalone clone at `~/Projects/dotfiles`. `config/dotfiles.sh`
 symlinks each `config/<app>/` tree under `~/.config/` (including `zsh/` for OS-specific
-shell snippets); copies for shell home files (`.zshrc`, `.zshenv`, `.tmux.conf`),
+shell snippets) and copies shell home files (`.zshrc`, `.zshenv`, `.tmux.conf`) — all
+from that clone, never from a nested copy inside this repository. It also copies
 VS Code settings, the reference wallpaper, and package-supply-chain cooldowns
-(`~/.npmrc`, `~/.bundle/config`, `~/.cargo/config.toml`). Covers Neovim, btop,
+(`~/.npmrc`, `~/.bundle/config`, `~/.cargo/config.toml`), and covers Neovim, btop,
 fastfetch, Kitty/Alacritty/Ghostty, Git (signed commits, `gh` credential helper,
 githooks), GNOME gsettings — skipped in CI without a GNOME session; every call is
 guarded so missing schemas/keys log a loud skip instead of failing silently —

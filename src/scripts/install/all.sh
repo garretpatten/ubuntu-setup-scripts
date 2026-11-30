@@ -29,6 +29,7 @@ REPO_SCRIPTS=(
 )
 
 ASYNC_SCRIPTS=(
+    dev/projects.sh
     dev/nvm.sh
     dev/rustup.sh
     dev/cursor-cli.sh

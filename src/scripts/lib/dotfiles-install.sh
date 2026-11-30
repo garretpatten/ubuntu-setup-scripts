@@ -16,21 +16,46 @@ expand_home_path() {
     fi
 }
 
+# dotfiles_root = resolve the checkout that $HOME symlinks must point at: a
+# proper clone of the dotfiles repository at ~/Projects/dotfiles. A missing
+# clone is created from the canonical repository URL. Overrides are for
+# tests: DOTFILES_REPO swaps the source, DOTFILES_HOME the destination.
+dotfiles_root() {
+    local clone="${DOTFILES_HOME:-$HOME/Projects/dotfiles}"
+    local repo="${DOTFILES_REPO:-https://github.com/garretpatten/dotfiles.git}"
+
+    if [[ ! -d "$clone" ]]; then
+        mkdir -p "$(dirname "$clone")"
+        echo "==> Cloning dotfiles into $clone..." >&2
+        git clone "$repo" "$clone" >&2 || return 1
+    fi
+    printf '%s' "$clone"
+}
+
+# ensure_dotfiles_clone = make sure the standalone dotfiles clone exists
+# before config steps run. Orchestrators call this up front so leaf scripts
+# can rely on the clone being present.
+ensure_dotfiles_clone() {
+    dotfiles_root >/dev/null
+}
+
 copy_dotfile_file() {
     local rel_src="$1"
-    local dest
+    local dest root src
     dest="$(expand_home_path "$2")"
-    local src="$PROJECT_ROOT/src/dotfiles/$rel_src"
+    root="$(dotfiles_root)" || return 1
+    src="$root/$rel_src"
 
     [[ -f "$dest" ]] && return 0
     mkdir -p "$(dirname "$dest")"
     cp "$src" "$dest"
 }
 
-# Symlink src/dotfiles/config/<app>/ → ~/.config/<app>/ (replaces dotfiles setup.sh --link-xdg-config).
+# Symlink <dotfiles clone>/config/<app>/ → ~/.config/<app>/ (replaces dotfiles setup.sh --link-xdg-config).
 link_dotfiles_xdg_config_dirs() {
-    local root="$PROJECT_ROOT/src/dotfiles"
-    local config_dir="$root/config"
+    local root config_dir
+    root="$(dotfiles_root)" || return 1
+    config_dir="$root/config"
     [[ -d "$config_dir" ]] || return 0
 
     shopt -s nullglob
@@ -65,7 +90,7 @@ link_dotfiles_xdg_config_dirs() {
 # left untouched; a missing or corrupted one is replaced with the pinned
 # content so provisioning stays reproducible. Used for assets that live in
 # their own repository (wallpapers) instead of being vendored in the
-# dotfiles submodule.
+# dotfiles repository.
 download_dotfile_url() {
     local url="$1"
     local expected="$2"

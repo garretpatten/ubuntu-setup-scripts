@@ -94,7 +94,7 @@ validate_config_home() {
     fi
 }
 
-# Home shell files provisioned from the dotfiles submodule.
+# Home shell files provisioned from the dotfiles clone.
 validate_config_home_files() {
     section 'Home shell files'
     check_path zshenv "$HOME/.zshenv"

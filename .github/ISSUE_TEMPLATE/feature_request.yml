@@ -33,7 +33,7 @@ body:
         - install/ (APT, installers, clones)
         - config/ (GNOME, dotfiles, UFW posture)
         - docs / tooling / CI
-        - submodule dotfiles consumed here
+        - standalone dotfiles clone consumed here
       default: 0
 
   - type: textarea

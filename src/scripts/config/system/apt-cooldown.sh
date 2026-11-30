@@ -9,7 +9,8 @@ if [[ "$apt_os_version" != 24.04 && "$apt_os_version" != 26.04 ]]; then
     exit 0
 fi
 
-cooldown_src="$PROJECT_ROOT/src/dotfiles/system/apt-cooldown"
+# Source from the standalone dotfiles clone at ~/Projects/dotfiles.
+cooldown_src="$HOME/Projects/dotfiles/system/apt-cooldown"
 [[ -d "$cooldown_src" ]] || exit 1
 
 sudo install -m 755 "$cooldown_src/apt-cooldown-snapshot" /usr/local/sbin/
