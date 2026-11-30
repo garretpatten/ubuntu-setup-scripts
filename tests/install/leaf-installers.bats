@@ -1,0 +1,240 @@
+#!/usr/bin/env bats
+# Unit tests for the high-risk leaf installers that download from release
+# URLs: lazygit, lazydocker, yazi, neovim (install/apps) and nvm
+# (install/dev). Covers URL construction, tag resolution, download-failure
+# handling, and install-dir/PATH logic, using the sandboxed sudo/curl stubs.
+# shellcheck disable=SC2016,SC2030,SC2031
+
+setup() {
+    load ../helpers/setup
+    common_setup
+    # Whitelisted toolbox: only the core utilities the leaf scripts call
+    # are visible. A plain /usr/bin:/bin PATH is not hermetic — this
+    # machine has a real /usr/bin/yazi, for example, which would make the
+    # scripts take their already-installed exits.
+    TOOLBOX="$SANDBOX/toolbox"
+    mkdir -p "$TOOLBOX"
+    local tool
+    # gzip: tar -xzf decompresses by exec'ing gzip.
+    for tool in bash cp dirname gzip install ln rm tar uname unzip; do
+        ln -s "$(command -v "$tool")" "$TOOLBOX/$tool"
+    done
+    LEAF_PATH="$TESTS_DIR/stubs:$TOOLBOX"
+    FAKE_ROOT="$SANDBOX/fake-root"
+    # Mirror the system dirs the installers write into; the sudo stub
+    # rewrites /usr/local/bin, /opt, ... into FAKE_ROOT.
+    mkdir -p "$FAKE_ROOT/usr/local/bin" "$FAKE_ROOT/opt"
+}
+
+teardown() {
+    common_teardown
+}
+
+# Run a leaf script with the whitelisted PATH and the sudo sandbox root
+# scoped to the child process, so host-installed tools stay invisible and
+# nothing outside FAKE_ROOT is touched.
+run_leaf() {
+    local extra_path="${1:-}"
+    local script="${!#}"
+    if [[ -n "$extra_path" ]]; then
+        run env PATH="$extra_path:$LEAF_PATH" SUDO_SANDBOX_ROOT="$FAKE_ROOT" \
+            bash "$script"
+    else
+        run env PATH="$LEAF_PATH" SUDO_SANDBOX_ROOT="$FAKE_ROOT" bash "$script"
+    fi
+}
+
+# Build a real gzipped tarball at $SANDBOX/$1.tar.gz containing the $1 tool.
+make_binary_tarball() {
+    printf '#!/bin/sh\necho stub-%s\n' "$1" >"$SANDBOX/$1"
+    chmod +x "$SANDBOX/$1"
+    tar -czf "$SANDBOX/$1.tar.gz" -C "$SANDBOX" "$1"
+}
+
+make_neovim_tarball() {
+    local root="$SANDBOX/nvim-payload"
+    rm -rf "$root"
+    mkdir -p "$root/nvim-linux-x86_64/bin"
+    printf '#!/bin/sh\n' >"$root/nvim-linux-x86_64/bin/nvim"
+    tar -czf "$SANDBOX/nvim.tar.gz" -C "$root" nvim-linux-x86_64
+}
+
+make_yazi_zip() {
+    local root="$SANDBOX/yazi-payload"
+    local arch_dir="yazi-x86_64-unknown-linux-gnu"
+    rm -rf "$root"
+    mkdir -p "$root/$arch_dir"
+    printf '#!/bin/sh\n' >"$root/$arch_dir/yazi"
+    printf '#!/bin/sh\n' >"$root/$arch_dir/ya"
+    (cd "$root" && zip -qr "$SANDBOX/yazi.zip" "$arch_dir")
+}
+
+# Mirror the installers' uname -m -> release-arch mapping.
+release_arch() {
+    case "$(uname -m)" in
+        aarch64 | arm64) printf 'arm64' ;;
+        *) printf 'x86_64' ;;
+    esac
+}
+
+@test "lazygit exits 0 when lazygit is already on PATH" {
+    mkdir -p "$SANDBOX/bin"
+    printf '#!/bin/sh\n' >"$SANDBOX/bin/lazygit"
+    chmod +x "$SANDBOX/bin/lazygit"
+    run_leaf "$SANDBOX/bin" "$REAL_SCRIPTS_DIR/install/apps/lazygit.sh"
+    assert_success
+    refute_stub_call '^curl '
+}
+
+@test "lazygit resolves the tag and installs the tarball binary" {
+    make_binary_tarball lazygit
+    export CURL_STUB_MODE=copy CURL_STUB_SOURCE="$SANDBOX/lazygit.tar.gz"
+    run_leaf '' "$REAL_SCRIPTS_DIR/install/apps/lazygit.sh"
+    assert_success
+    assert_file_exists "$FAKE_ROOT/usr/local/bin/lazygit"
+    run test -x "$FAKE_ROOT/usr/local/bin/lazygit"
+    assert_success
+    assert_stub_call '^curl .*https://github\.com/jesseduffield/lazygit/releases/latest'
+    assert_stub_call "curl .*releases/download/v1\.2\.3/lazygit_1\.2\.3_Linux_$(release_arch)\.tar\.gz"
+    assert_stub_call '^sudo tar -C /usr/local/bin .*lazygit\.tar\.gz lazygit$'
+}
+
+@test "lazygit fails loudly when the release tag cannot be resolved" {
+    export CURL_STUB_MODE=fail
+    run_leaf '' "$REAL_SCRIPTS_DIR/install/apps/lazygit.sh"
+    assert_failure
+    assert_output --partial 'could not resolve lazygit latest release'
+}
+
+@test "lazygit fails when the release tarball downloads empty" {
+    export CURL_STUB_MODE=empty
+    run_leaf '' "$REAL_SCRIPTS_DIR/install/apps/lazygit.sh"
+    assert_failure
+    assert_output --partial 'WARNING: lazygit download failed'
+    assert_file_not_exists "$TEMP_DIR/lazygit.tar.gz"
+}
+
+@test "lazygit refuses to run without TEMP_DIR" {
+    run env -u TEMP_DIR PATH="$LEAF_PATH" \
+        SUDO_SANDBOX_ROOT="$FAKE_ROOT" \
+        bash "$REAL_SCRIPTS_DIR/install/apps/lazygit.sh"
+    assert_failure
+    assert_output --partial 'TEMP_DIR is not set'
+}
+
+@test "lazydocker exits 0 when lazydocker is already on PATH" {
+    mkdir -p "$SANDBOX/bin"
+    printf '#!/bin/sh\n' >"$SANDBOX/bin/lazydocker"
+    chmod +x "$SANDBOX/bin/lazydocker"
+    run_leaf "$SANDBOX/bin" "$REAL_SCRIPTS_DIR/install/apps/lazydocker.sh"
+    assert_success
+    refute_stub_call '^curl '
+}
+
+@test "lazydocker resolves the tag and installs the tarball binary" {
+    make_binary_tarball lazydocker
+    export CURL_STUB_MODE=copy CURL_STUB_SOURCE="$SANDBOX/lazydocker.tar.gz"
+    run_leaf '' "$REAL_SCRIPTS_DIR/install/apps/lazydocker.sh"
+    assert_success
+    assert_file_exists "$FAKE_ROOT/usr/local/bin/lazydocker"
+    assert_stub_call "curl .*releases/download/v1\.2\.3/lazydocker_1\.2\.3_Linux_$(release_arch)\.tar\.gz"
+    assert_stub_call '^sudo tar -C /usr/local/bin .*lazydocker\.tar\.gz lazydocker$'
+}
+
+@test "lazydocker fails when the release tarball downloads empty" {
+    export CURL_STUB_MODE=empty
+    run_leaf '' "$REAL_SCRIPTS_DIR/install/apps/lazydocker.sh"
+    assert_failure
+    assert_output --partial 'WARNING: lazydocker download failed'
+}
+
+@test "yazi exits 0 when yazi is already on PATH" {
+    mkdir -p "$SANDBOX/bin"
+    printf '#!/bin/sh\n' >"$SANDBOX/bin/yazi"
+    chmod +x "$SANDBOX/bin/yazi"
+    run_leaf "$SANDBOX/bin" "$REAL_SCRIPTS_DIR/install/apps/yazi.sh"
+    assert_success
+    refute_stub_call '^curl '
+}
+
+@test "yazi downloads the release zip and installs yazi and ya" {
+    make_yazi_zip
+    export CURL_STUB_MODE=copy CURL_STUB_SOURCE="$SANDBOX/yazi.zip"
+    run_leaf '' "$REAL_SCRIPTS_DIR/install/apps/yazi.sh"
+    assert_success
+    assert_file_exists "$FAKE_ROOT/usr/local/bin/yazi"
+    assert_file_exists "$FAKE_ROOT/usr/local/bin/ya"
+    assert_stub_call "curl .*releases/latest/download/yazi-.*-unknown-linux-gnu\.zip"
+    assert_stub_call '^sudo install -m 755 .*/usr/local/bin/yazi$'
+    assert_stub_call '^sudo install -m 755 .*/usr/local/bin/ya$'
+}
+
+@test "yazi fails when the release zip downloads empty" {
+    export CURL_STUB_MODE=empty
+    run_leaf '' "$REAL_SCRIPTS_DIR/install/apps/yazi.sh"
+    assert_failure
+    assert_output --partial 'WARNING: yazi download failed'
+}
+
+@test "neovim exits 0 when nvim is already on PATH" {
+    mkdir -p "$SANDBOX/bin"
+    printf '#!/bin/sh\n' >"$SANDBOX/bin/nvim"
+    chmod +x "$SANDBOX/bin/nvim"
+    run_leaf "$SANDBOX/bin" "$REAL_SCRIPTS_DIR/install/apps/neovim.sh"
+    assert_success
+    refute_stub_call '^curl '
+}
+
+@test "neovim installs under /opt and links nvim into /usr/local/bin" {
+    make_neovim_tarball
+    export CURL_STUB_MODE=copy CURL_STUB_SOURCE="$SANDBOX/nvim.tar.gz"
+    run_leaf '' "$REAL_SCRIPTS_DIR/install/apps/neovim.sh"
+    assert_success
+    assert_file_exists "$FAKE_ROOT/opt/nvim-linux-x86_64/bin/nvim"
+    assert_file_exists "$FAKE_ROOT/usr/local/bin/nvim"
+    if [[ "$(readlink "$FAKE_ROOT/usr/local/bin/nvim")" \
+        != "$FAKE_ROOT/opt/nvim-linux-x86_64/bin/nvim" ]]; then
+        fail "nvim link does not point into /opt"
+    fi
+    assert_stub_call "curl .*releases/latest/download/nvim-linux-$(release_arch)\.tar\.gz"
+    # Idempotent re-install: the old /opt tree is removed first.
+    assert_stub_call '^sudo rm -rf /opt/nvim-linux-x86_64$'
+}
+
+@test "neovim fails when the release tarball downloads empty" {
+    export CURL_STUB_MODE=empty
+    run_leaf '' "$REAL_SCRIPTS_DIR/install/apps/neovim.sh"
+    assert_failure
+    assert_output --partial 'WARNING: neovim download failed'
+}
+
+@test "nvm exits 0 when ~/.nvm already exists" {
+    mkdir -p "$HOME/.nvm"
+    run_leaf '' "$REAL_SCRIPTS_DIR/install/dev/nvm.sh"
+    assert_success
+    refute_stub_call '^curl '
+}
+
+@test "nvm downloads the pinned installer and runs it" {
+    printf 'printf nvm-ok > "$HOME/.nvm-marker"\n' >"$SANDBOX/nvm-fake-install.sh"
+    export CURL_STUB_MODE=copy CURL_STUB_SOURCE="$SANDBOX/nvm-fake-install.sh"
+    run_leaf '' "$REAL_SCRIPTS_DIR/install/dev/nvm.sh"
+    assert_success
+    assert_stub_call 'curl .*https://raw\.githubusercontent\.com/nvm-sh/nvm/v0\.39\.0/install\.sh'
+    assert_file_exists "$HOME/.nvm-marker"
+}
+
+@test "nvm fails when the installer download fails" {
+    export CURL_STUB_MODE=fail
+    run_leaf '' "$REAL_SCRIPTS_DIR/install/dev/nvm.sh"
+    assert_failure
+    assert_output --partial 'WARNING: nvm installer download failed'
+}
+
+@test "nvm fails loudly when the installer script itself fails" {
+    printf 'exit 7\n' >"$SANDBOX/nvm-fake-install.sh"
+    export CURL_STUB_MODE=copy CURL_STUB_SOURCE="$SANDBOX/nvm-fake-install.sh"
+    run_leaf '' "$REAL_SCRIPTS_DIR/install/dev/nvm.sh"
+    assert_failure
+    assert_output --partial 'WARNING: nvm installer failed'
+}

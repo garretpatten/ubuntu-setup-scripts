@@ -2,6 +2,11 @@
 # Fake sudo: log the invocation, honor VAR=value assignments, then run the
 # command as the current user. Refuse paths under system directories so a
 # missed sandbox path cannot mutate the host.
+#
+# When SUDO_SANDBOX_ROOT is set, absolute system paths are rewritten into
+# that sandbox tree (which stays outside the host) instead of being refused,
+# so leaf-script tests can exercise real tar/install/ln targets hermetically.
+# The call log records the original arguments the script asked for.
 echo "sudo $*" >>"${STUB_CALL_LOG:-/dev/null}"
 
 while [[ $# -gt 0 ]]; do
@@ -13,17 +18,39 @@ while [[ $# -gt 0 ]]; do
     break
 done
 
-for arg in "$@"; do
-    case "$arg" in
+args=("$@")
+rewritten=()
+
+if [[ -n "${SUDO_SANDBOX_ROOT:-}" ]]; then
+    for arg in "${args[@]}"; do
+        case "$arg" in
+        /etc | /etc/* | /usr | /usr/* | /var | /var/* | /root | /root/* | \
+            /opt | /opt/* | /bin | /bin/* | /sbin | /sbin/* | \
+            /lib | /lib/* | /lib64 | /lib64/*)
+            rewritten+=("${SUDO_SANDBOX_ROOT}${arg}")
+            ;;
+        *)
+            rewritten+=("$arg")
+            ;;
+        esac
+    done
+else
+    for arg in "${args[@]}"; do
+        case "$arg" in
         /etc/* | /usr/* | /var/* | /root/* | /opt/* | /bin/* | /sbin/* | /lib/* | /lib64/*)
             echo "sudo stub: blocked system path: $arg" >&2
             exit 1
             ;;
-    esac
-done
+        esac
+    done
+fi
 
-if [[ $# -eq 0 ]]; then
+if [[ ${#args[@]} -eq 0 ]]; then
     exit 0
 fi
 
-exec "$@"
+if [[ -n "${SUDO_SANDBOX_ROOT:-}" ]]; then
+    exec "${rewritten[@]}"
+fi
+
+exec "${args[@]}"

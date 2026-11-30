@@ -97,34 +97,34 @@ toggle-tiled-right
 two-finger-scrolling-enabled'
 
 is_missing() {
-	local item="$1" list="${2:-}"
-	[[ " $list " == *" $item "* ]]
+    local item="$1" list="${2:-}"
+    [[ " $list " == *" $item "* ]]
 }
 
 print_list() {
-	# Word splitting is intentional: the lists are newline/space separated.
-	# shellcheck disable=SC2086
-	local item
-	for item in $1; do
-		is_missing "$item" "$2" || printf '%s\n' "$item"
-	done
+    # Word splitting is intentional: the lists are newline/space separated.
+    # shellcheck disable=SC2086
+    local item
+    for item in $1; do
+        is_missing "$item" "$2" || printf '%s\n' "$item"
+    done
 }
 
 case "$1" in
 list-schemas | list-relocatable-schemas)
-	if [[ "${GSETTINGS_STUB_MODE:-full}" == 'absent' ]]; then
-		exit 0
-	fi
-	if [[ "$1" == 'list-schemas' ]]; then
-		print_list "$schemas" "${GSETTINGS_STUB_MISSING_SCHEMAS:-}"
-	else
-		print_list "$relocatable" "${GSETTINGS_STUB_MISSING_SCHEMAS:-}"
-	fi
-	;;
+    if [[ "${GSETTINGS_STUB_MODE:-full}" == 'absent' ]]; then
+        exit 0
+    fi
+    if [[ "$1" == 'list-schemas' ]]; then
+        print_list "$schemas" "${GSETTINGS_STUB_MISSING_SCHEMAS:-}"
+    else
+        print_list "$relocatable" "${GSETTINGS_STUB_MISSING_SCHEMAS:-}"
+    fi
+    ;;
 list-keys)
-	print_list "$keys" "${GSETTINGS_STUB_MISSING_KEYS:-}"
-	;;
+    print_list "$keys" "${GSETTINGS_STUB_MISSING_KEYS:-}"
+    ;;
 *)
-	exit 0
-	;;
+    exit 0
+    ;;
 esac
