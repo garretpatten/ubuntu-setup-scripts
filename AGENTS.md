@@ -5,11 +5,11 @@ scripts, orchestrated by `master.sh`, `run-install.sh`, and `run-config.sh`.
 `run-install.sh` accepts `cli` (CLI-only) or `all` (CLI + desktop/native); npm
 shortcuts are `npm run install:cli`, `npm run install:all`, `npm run config`, and
 `npm run all`. Dotfiles are consumed read-only via `link_dotfiles_xdg_config_dirs` in
-`config/dotfiles.sh` and targeted file copies; both resolve their source with
-`dotfiles_root`, which ensures a proper clone of the dotfiles repository at
-`~/Projects/dotfiles` (cloned on demand from the canonical URL). `~/.config` symlinks
-and home-file copies must point at that clone — **never** at a nested copy of the
-dotfiles files inside this repository. `run-config.sh` and `master.sh` ensure the
+`config/dotfiles.sh`, the `opencode`/`ghostty` hybrids, and the manifest's link and
+copy entries; all resolve their source with `dotfiles_root`, which ensures a proper
+clone of the dotfiles repository at `~/Projects/dotfiles` (cloned on demand from the
+canonical URL). `~/.config` symlinks and home-file links/copies must point at that
+clone — **never** at a nested copy of the dotfiles files inside this repository. `run-config.sh` and `master.sh` ensure the
 dotfiles clone before running config. Project repositories are cloned into `~/Projects`
 by `dev/projects.sh`, which delegates to the existing `git-scripts/clone-all.sh` from
 `garretpatten/system-scripts` (bootstrapped on demand) rather than maintaining its own
@@ -127,7 +127,7 @@ container jobs, not by bats.
 | `src/scripts/lib/run.sh`                                    | `run_script` helper (forwards extra args)                     |
 | `src/scripts/lib/gnome-session.sh`                          | Skip GNOME config when not on GNOME                           |
 | `src/scripts/lib/zsh-login.sh`                              | `.zshrc` pass-cli guard for provisioning                      |
-| `src/scripts/lib/dotfiles-install.sh`                       | `dotfiles_root`, `ensure_dotfiles_clone`, dotfile copies      |
+| `src/scripts/lib/dotfiles-install.sh`                       | `dotfiles_root`, clone ensure, tier linkers + hybrids         |
 | `src/scripts/lib/projects.sh`                               | `run_clone_all` — clone garretpatten repos via system-scripts |
 | `src/scripts/install/all.sh`                                | Full install orchestrator (`--cli` for CLI-only)              |
 | `src/scripts/install/cli.sh`                                | Wrapper that runs `install/all.sh --cli`                      |

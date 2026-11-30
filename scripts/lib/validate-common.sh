@@ -70,6 +70,39 @@ check_path() {
     fi
 }
 
+# Standalone dotfiles clone: ~/.dotfiles_path when provisioning wrote it,
+# else the canonical ~/Projects/dotfiles.
+clone_root() {
+    local root
+    if [[ -r "$HOME/.dotfiles_path" ]]; then
+        root="$(tr -d '[:space:]' <"$HOME/.dotfiles_path")"
+        if [[ -n "$root" ]]; then
+            printf '%s' "$root"
+            return 0
+        fi
+    fi
+    printf '%s' "$HOME/Projects/dotfiles"
+}
+
+# Assert a path exists and resolves (through any symlink chain) into the
+# dotfiles clone — Tier-1 dirs, files inside them, and hybrid links.
+check_clone_path() {
+    local name="$1"
+    local path="$2"
+    local clone resolved
+    if [[ ! -e "$path" ]]; then
+        fail "$name" "missing path: $path"
+        return 0
+    fi
+    clone="$(clone_root)"
+    resolved="$(readlink -f "$path")"
+    if [[ "$resolved" == "$clone"* ]]; then
+        pass "$name" "$path -> $resolved"
+    else
+        fail "$name" "not linked into the clone: $path"
+    fi
+}
+
 # Exact-match gsettings value check; expected uses gsettings-get repr
 # ("'string'", "true", "uint32 300", "['a', 'b']", ...).
 check_gsetting() {

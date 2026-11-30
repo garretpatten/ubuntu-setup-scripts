@@ -6,6 +6,5 @@ source "$DIR/../../lib/env.sh"
 # shellcheck source=../../lib/run.sh
 source "$DIR/../../lib/run.sh"
 
-run_script "$DIR/dotfiles-zshrc.sh"
 run_script "$DIR/tmux-plugins.sh"
 run_script "$DIR/chsh-zsh.sh"
