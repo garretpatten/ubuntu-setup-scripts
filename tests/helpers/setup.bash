@@ -50,6 +50,7 @@ common_setup() {
         SNAP_LIST SNAP_INSTALL_RC SNAP_INSTALL_FAIL_TIMES \
         SYSTEMCTL_FAIL TIMEOUT_STUB_RC \
         ADD_APT_REPOSITORY_FAIL DPKG_ARCH LSB_CODENAME \
+        APT_KEYRINGS_DIR \
         HIDDEN_BINARIES
 }
 
@@ -124,4 +125,3 @@ init_git_repo() {
         git -C "$work" fetch -q origin
     fi
 }
-
