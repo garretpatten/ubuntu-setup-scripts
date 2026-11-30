@@ -31,6 +31,8 @@ org.gnome.nautilus.icon-view
 org.gnome.nautilus.preferences
 org.gnome.settings-daemon.plugins.color
 org.gnome.settings-daemon.plugins.power
+org.gnome.shell
+org.gnome.shell.extensions.auto-move-windows
 org.gnome.system.location'
 relocatable='org.gnome.settings-daemon.global-shortcuts
 org.gnome.settings-daemon.global-shortcuts.application'
@@ -53,6 +55,8 @@ duration-seconds
 dynamic-workspaces
 edge-tiling
 enable-animations
+enabled-extensions
+application-list
 enabled
 event-sounds
 gtk-theme
@@ -123,6 +127,20 @@ list-schemas | list-relocatable-schemas)
     ;;
 list-keys)
     print_list "$keys" "${GSETTINGS_STUB_MISSING_KEYS:-}"
+    ;;
+get)
+    # GSETTINGS_STUB_VALUES: newline-separated "schema|key|repr" triples;
+    # matching gets print the repr, everything else prints nothing (the
+    # callers treat that as unset).
+    if [[ -n "${GSETTINGS_STUB_VALUES:-}" ]]; then
+        while IFS='|' read -r schema key repr; do
+            if [[ "$schema" == "$2" && "$key" == "$3" ]]; then
+                printf '%s\n' "$repr"
+                exit 0
+            fi
+        done <<<"$GSETTINGS_STUB_VALUES"
+    fi
+    exit 0
     ;;
 *)
     exit 0

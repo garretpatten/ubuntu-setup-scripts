@@ -1,0 +1,16 @@
+#!/bin/bash
+# Fake glib-compile-resources for unit tests: log the invocation and
+# produce the --target file so the install steps that follow can run.
+echo "glib-compile-resources $*" >>"${STUB_CALL_LOG:-/dev/null}"
+
+sourcedir=''
+target='gnome-shell-theme.gresource'
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+    --sourcedir=*) sourcedir="${1#--sourcedir=}" ;;
+    --target=*) target="${1#--target=}" ;;
+    esac
+    shift
+done
+[[ -n "$sourcedir" && -d "$sourcedir" ]] || exit 1
+printf 'compiled-from:%s\n' "$(basename "$target")" >"$target"

@@ -19,6 +19,7 @@ validate_config_system_core
 validate_config_apt_cooldown
 validate_config_gnome_workspaces
 validate_config_gnome_settings
+validate_config_login_session
 # UFW is skipped in config-only runs because ufw is installed by the install scripts.
 
 # Git credential helper is skipped: it depends on install/dev/git-credential-libsecret.sh.

@@ -1,6 +1,8 @@
 # GNOME extension tooling and shells (drive-menu/user-theme arrive as
 # Recommends on a desktop install; the scripts use --no-install-recommends,
-# so they are pinned explicitly).
+# so they are pinned explicitly). libglib2.0-dev-bin provides
+# glib-compile-resources for the GDM greeter wallpaper build in
+# config/system/gdm-wallpaper.sh.
 gnome-browser-connector
 gnome-shell-extension-drive-menu
 gnome-shell-extension-manager
@@ -8,3 +10,4 @@ gnome-shell-extension-user-theme
 gnome-shell-extensions
 gnome-shell-ubuntu-extensions
 gnome-tweaks
+libglib2.0-dev-bin
