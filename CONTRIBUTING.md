@@ -22,8 +22,7 @@ version and the script path involved (redact private paths and secrets).
 - AI-generated contributions (Opencode, Grok, Grok Bots) are acceptable
   provided they meet every other standard: signed commits, passing
   checks, no secrets, correct documentation.
-- Never edit, commit, or bump the **`src/dotfiles`** submodule from this
-  repository; see [`AGENTS.md`](./AGENTS.md).
+- Dotfiles are consumed read-only from the standalone clone at **`~/Projects/dotfiles`**; never add a nested copy of the dotfiles files inside this repository (see [`AGENTS.md`](./AGENTS.md)).
 
 ### Checks (from repo root)
 

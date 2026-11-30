@@ -90,7 +90,7 @@ link_dotfiles_xdg_config_dirs() {
 # left untouched; a missing or corrupted one is replaced with the pinned
 # content so provisioning stays reproducible. Used for assets that live in
 # their own repository (wallpapers) instead of being vendored in the
-# dotfiles submodule.
+# dotfiles repository.
 download_dotfile_url() {
     local url="$1"
     local expected="$2"
