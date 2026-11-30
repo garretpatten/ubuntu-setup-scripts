@@ -18,5 +18,6 @@ validate_config_system
 validate_config_apt_cooldown
 validate_config_gnome_workspaces
 validate_config_gnome_settings
+validate_config_login_session
 
 finish_validation 'Config validation'

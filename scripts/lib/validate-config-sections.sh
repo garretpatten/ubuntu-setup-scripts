@@ -266,6 +266,82 @@ validate_config_gnome_settings() {
     fi
 }
 
+# GDM greeter wallpaper + login-session apps (issue #86). Session-gated
+# like 'GNOME settings' so non-GNOME CI skips cleanly.
+validate_config_login_session() {
+    local dir
+    dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    # shellcheck source=../../src/scripts/lib/gnome-session.sh
+    source "$dir/../../src/scripts/lib/gnome-session.sh"
+
+    if ! gnome_session_active 2>/dev/null; then
+        pass login-session 'skipped: no GNOME session'
+        return 0
+    fi
+    if ! command -v gsettings >/dev/null 2>&1 || [[ ! -S "/run/user/$(id -u)/bus" ]]; then
+        pass login-session 'skipped: gsettings unavailable'
+        return 0
+    fi
+
+    section 'Login session'
+
+    # Part 1: GDM greeter wallpaper.
+    check_dpkg gdm-glib-tools libglib2.0-dev-bin
+
+    local theme_link
+    theme_link="$(readlink -f /usr/share/gnome-shell/gdm-theme.gresource 2>/dev/null)"
+    if [[ "$theme_link" == '/usr/local/share/gnome-shell/theme/Custom/'* ]]; then
+        pass gdm-theme-link "$theme_link"
+    else
+        fail gdm-theme-link 'gdm-theme.gresource should resolve under /usr/local/share/gnome-shell/theme/Custom/'
+    fi
+
+    check_path gdm-wallpaper-snapshot /usr/local/share/backgrounds/garret-wallpaper.png
+
+    if [[ -n "$theme_link" ]] && command -v gresource >/dev/null 2>&1 &&
+        gresource list "$theme_link" 2>/dev/null | grep -qx '/org/gnome/shell/theme/wallpaper.png'; then
+        pass gdm-wallpaper-resource '/org/gnome/shell/theme/wallpaper.png in the greeter theme'
+    else
+        fail gdm-wallpaper-resource "gresource list: /org/gnome/shell/theme/wallpaper.png in ${theme_link:-missing theme}"
+    fi
+
+    # Part 2: auto-start apps on fixed workspaces.
+    check_gsetting gnome-auto-move-apps org.gnome.shell.extensions.auto-move-windows application-list "['com.mitchellh.ghostty.desktop:1', 'brave-browser.desktop:2', 'com.brave.Browser.desktop:2', 'brave-ggjocahimgaohmigbfhghnlfcnjemagj-Default.desktop:3', 'grok-bot.desktop:3', 'obsidian_obsidian.desktop:4', 'signal-desktop.desktop:5']"
+
+    local enabled_extensions
+    enabled_extensions="$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null)"
+    if [[ "$enabled_extensions" == *'auto-move-windows@gnome-shell-extensions.gcampax.github.com'* ]]; then
+        pass gnome-auto-move-enabled "$enabled_extensions"
+    else
+        fail gnome-auto-move-enabled 'org.gnome.shell enabled-extensions should contain auto-move-windows@gnome-shell-extensions.gcampax.github.com'
+    fi
+
+    local app missing='' with_codes=''
+    for app in \
+        com.mitchellh.ghostty.desktop \
+        brave-browser.desktop \
+        brave-ggjocahimgaohmigbfhghnlfcnjemagj-Default.desktop \
+        grok-bot.desktop \
+        obsidian_obsidian.desktop \
+        signal-desktop.desktop; do
+        if [[ ! -f "$HOME/.config/autostart/$app" ]]; then
+            missing="$missing $app"
+        elif grep -qE '^Exec=.*%[UuFf]' "$HOME/.config/autostart/$app"; then
+            with_codes="$with_codes $app"
+        fi
+    done
+    if [[ -z "$missing" ]]; then
+        pass login-autostart-entries "6 entries in $HOME/.config/autostart"
+    else
+        fail login-autostart-entries "missing autostart entries:$missing"
+    fi
+    if [[ -z "$with_codes" ]]; then
+        pass login-autostart-exec-codes 'no field codes in Exec lines'
+    else
+        fail login-autostart-exec-codes "field codes remain in:$with_codes"
+    fi
+}
+
 validate_config_system() {
     section 'System'
     validate_config_ufw

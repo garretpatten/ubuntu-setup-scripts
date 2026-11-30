@@ -1,0 +1,26 @@
+#!/bin/bash
+# Fake gresource for unit tests: answers `list` and `extract` from a
+# fixture tree at GRESOURCE_STUB_ROOT that mirrors the resource paths
+# below /org/gnome/shell/theme/.
+echo "gresource $*" >>"${STUB_CALL_LOG:-/dev/null}"
+
+root="${GRESOURCE_STUB_ROOT:?GRESOURCE_STUB_ROOT is not set}"
+prefix='/org/gnome/shell/theme/'
+
+case "$1" in
+list)
+    [[ -f "${2:-}" ]] || exit 1
+    (
+        cd "$root" || exit 1
+        find . -type f | sed "s|^\\./|$prefix|"
+    )
+    ;;
+extract)
+    [[ -f "${2:-}" ]] || exit 1
+    rel="${3#"$prefix"}"
+    cat "$root/$rel"
+    ;;
+*)
+    exit 1
+    ;;
+esac
