@@ -161,5 +161,6 @@ if is_desktop; then
 fi
 
 run_script "$DIR/apps/pass-cli.sh"
+run_script "$DIR/apps/proton-drive-cli.sh"
 
 run_script "$DIR/post-install/all.sh"

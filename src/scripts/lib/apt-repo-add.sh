@@ -77,6 +77,43 @@ setup_nodesource_repo() {
         "deb [signed-by=${nodesource_key}] https://deb.nodesource.com/node_24.x nodistro main"
 }
 
+setup_tailscale_repo() {
+    # Official Tailscale keys are already-dearmored *.noarmor.gpg files;
+    # write them as-is and do not pipe through gpg --dearmor. The key and
+    # list URLs are Ubuntu-codename-specific (noble, resolute, ...).
+    # Tests override TAILSCALE_KEYRINGS_DIR / TAILSCALE_LIST_PATH so the
+    # writes stay in the sandbox; production uses the official paths.
+    local codename keyrings_dir keyring list_path key_tmp list_tmp
+
+    codename="$(lsb_release -cs 2>/dev/null || true)"
+    if [[ -z "$codename" ]]; then
+        echo "WARNING: could not detect Ubuntu codename; skipping Tailscale repo" >&2
+        return 0
+    fi
+
+    keyrings_dir="${TAILSCALE_KEYRINGS_DIR:-/usr/share/keyrings}"
+    keyring="$keyrings_dir/tailscale-archive-keyring.gpg"
+    list_path="${TAILSCALE_LIST_PATH:-/etc/apt/sources.list.d/tailscale.list}"
+
+    sudo mkdir -p --mode=0755 "$keyrings_dir"
+
+    if [[ ! -f "$keyring" ]]; then
+        key_tmp="$(mktemp)"
+        if curl -fsSL "https://pkgs.tailscale.com/stable/ubuntu/${codename}.noarmor.gpg" -o "$key_tmp" && [[ -s "$key_tmp" ]]; then
+            sudo install -m 644 "$key_tmp" "$keyring" || true
+        fi
+        rm -f "$key_tmp"
+    fi
+
+    if [[ ! -f "$list_path" ]] || ! grep -q "pkgs.tailscale.com" "$list_path" 2>/dev/null; then
+        list_tmp="$(mktemp)"
+        if curl -fsSL "https://pkgs.tailscale.com/stable/ubuntu/${codename}.tailscale-keyring.list" -o "$list_tmp" && [[ -s "$list_tmp" ]]; then
+            sudo install -m 644 "$list_tmp" "$list_path" || true
+        fi
+        rm -f "$list_tmp"
+    fi
+}
+
 setup_repo_from_manifest_line() {
     local kind="$1"
     shift
@@ -106,6 +143,9 @@ setup_repo_from_manifest_line() {
         ;;
     nodesource)
         setup_nodesource_repo
+        ;;
+    tailscale)
+        setup_tailscale_repo
         ;;
     esac
 }

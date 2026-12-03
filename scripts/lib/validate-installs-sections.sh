@@ -200,6 +200,7 @@ validate_security_cli() {
     check_version nmap nmap --version
     check_version exiftool exiftool -ver
     check_version openvpn openvpn --version
+    check_version tailscale tailscale version
     check_dpkg ufw ufw
     check_path ufw-docker /usr/local/bin/ufw-docker
     check_path hacking-payloads "$HOME/Hacking/PayloadsAllTheThings"
@@ -225,6 +226,11 @@ validate_security_desktop() {
 validate_pass_cli() {
     section 'pass-cli'
     check_version pass-cli pass-cli --version
+}
+
+validate_proton_drive_cli() {
+    section 'proton-drive'
+    check_version proton-drive proton-drive version
 }
 
 validate_shell() {
