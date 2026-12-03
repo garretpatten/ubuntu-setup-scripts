@@ -47,7 +47,7 @@ Each app uses one install path:
 
 1. **apt** when the package or vendor repo is available
 2. **snap** when apt does not provide it (Zoom, OWASP ZAP, Obsidian, Steam)
-3. **Upstream `.deb`, AppImage, or installer** only when neither apt nor snap applies (Etcher, Proton Pass, pass-cli, grok-bot, Standard Notes, opencode)
+3. **Upstream `.deb`, AppImage, or installer** only when neither apt nor snap applies (Etcher, Proton Pass, pass-cli, Proton Drive CLI, grok-bot, Standard Notes, opencode)
 
 ## Install layout
 
@@ -89,16 +89,20 @@ Each app uses one install path:
 | `dev.packages`                 | Python + pipx (Neovim comes from the official GitHub release)                                                    |
 | `dev-optional.packages`        | python3-neovim fallback for pre-26.04 releases                                                                   |
 | `fastfetch.packages`           | fastfetch (PPA)                                                                                                  |
-| `third-party-cli.packages`     | Docker CE/Compose, Node.js (NodeSource)                                                                          |
+| `third-party-cli.packages`     | Docker CE/Compose, Node.js (NodeSource), Tailscale                                                               |
 | `third-party-desktop.packages` | Brave, Bruno, Signal Desktop, appindicator libs                                                                  |
 
 ### Apps (`install/apps/`)
 
-Brave, Chrome, Signal, Proton VPN/Pass, Bruno, Zoom, Etcher, OWASP ZAP, ufw-docker,
-Hacking git clones — each script handles its own repo or `.deb` when apt lists are
+Brave, Chrome, Signal, Proton VPN/Pass, Proton Drive CLI, Bruno, Zoom, Etcher, OWASP ZAP,
+ufw-docker, Hacking git clones — each script handles its own repo or `.deb` when apt lists are
 not enough. Neovim, fzf, lazygit, lazydocker, and yazi install from their official
 GitHub releases (`apps/neovim.sh`, `apps/fzf.sh`, `apps/lazygit.sh`,
-`apps/lazydocker.sh`, `apps/yazi.sh`). fastfetch comes from a PPA, with the
+`apps/lazydocker.sh`, `apps/yazi.sh`). Proton Pass CLI and the official Proton Drive
+CLI (pinned 0.9.0, SHA-512 verified) install vendor binaries into `/usr/local/bin`
+(`apps/pass-cli.sh`, `apps/proton-drive-cli.sh`). Login is left to the user
+(`sudo tailscale up`, `proton-drive auth login`); the scripts never run those
+commands. fastfetch comes from a PPA, with the
 official GitHub `.deb` as fallback (`apps/fastfetch.sh`) for Launchpad outages.
 grok-bot installs its `.deb` straight from the vendor apt repo
 (`apps/grok-bot.sh`; the app manages its own apt source list, so it is
@@ -126,7 +130,7 @@ manually, so no local server checkout is provisioned.
 ### Preflight & post-install
 
 - apt update/upgrade, essentials, universe, timezone (Los Angeles)
-- Docker service enabled; UFW rules in `config/security/` (LocalSend, Docker DNS, ufw-docker)
+- Docker and Tailscale (`tailscaled`) services enabled; UFW rules in `config/security/` (LocalSend, Docker DNS, ufw-docker)
 
 ## Explicitly not installed
 

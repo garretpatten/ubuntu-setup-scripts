@@ -72,8 +72,8 @@ make_yazi_zip() {
 # Mirror the installers' uname -m -> release-arch mapping.
 release_arch() {
     case "$(uname -m)" in
-        aarch64 | arm64) printf 'arm64' ;;
-        *) printf 'x86_64' ;;
+    aarch64 | arm64) printf 'arm64' ;;
+    *) printf 'x86_64' ;;
     esac
 }
 
@@ -192,8 +192,7 @@ release_arch() {
     assert_success
     assert_file_exists "$FAKE_ROOT/opt/nvim-linux-x86_64/bin/nvim"
     assert_file_exists "$FAKE_ROOT/usr/local/bin/nvim"
-    if [[ "$(readlink "$FAKE_ROOT/usr/local/bin/nvim")" \
-        != "$FAKE_ROOT/opt/nvim-linux-x86_64/bin/nvim" ]]; then
+    if [[ "$(readlink "$FAKE_ROOT/usr/local/bin/nvim")" != "$FAKE_ROOT/opt/nvim-linux-x86_64/bin/nvim" ]]; then
         fail "nvim link does not point into /opt"
     fi
     assert_stub_call "curl .*releases/latest/download/nvim-linux-$(release_arch)\.tar\.gz"
@@ -237,4 +236,113 @@ release_arch() {
     run_leaf '' "$REAL_SCRIPTS_DIR/install/dev/nvm.sh"
     assert_failure
     assert_output --partial 'WARNING: nvm installer failed'
+}
+
+# Mirror proton-drive-cli.sh's uname -m -> official glibc asset name.
+proton_drive_arch() {
+    case "$(uname -m)" in
+    aarch64 | arm64) printf 'linux-arm64' ;;
+    *) printf 'linux-x64' ;;
+    esac
+}
+
+seed_proton_drive_sha512_stub() {
+    mkdir -p "$SANDBOX/bin"
+    cp "$TESTS_DIR/helpers/proton-drive-sha512sum-stub" "$SANDBOX/bin/sha512sum"
+    chmod +x "$SANDBOX/bin/sha512sum"
+}
+
+@test "proton-drive-cli refuses to run without TEMP_DIR" {
+    mkdir -p "$SANDBOX/dest"
+    run env -u TEMP_DIR PATH="$LEAF_PATH" \
+        PROTON_DRIVE_INSTALL_DIR="$SANDBOX/dest" \
+        bash "$REAL_SCRIPTS_DIR/install/apps/proton-drive-cli.sh"
+    assert_failure
+    assert_output --partial 'TEMP_DIR is not set'
+}
+
+@test "proton-drive-cli exits 0 when the dest already matches the pin" {
+    mkdir -p "$SANDBOX/dest"
+    printf 'already-installed\n' >"$SANDBOX/dest/proton-drive"
+    chmod +x "$SANDBOX/dest/proton-drive"
+    seed_proton_drive_sha512_stub
+    export PROTON_DRIVE_INSTALL_DIR="$SANDBOX/dest"
+    run_leaf "$SANDBOX/bin" "$REAL_SCRIPTS_DIR/install/apps/proton-drive-cli.sh"
+    assert_success
+    assert_output --partial "already installed"
+    assert_output --partial "Sign in later with: proton-drive auth login"
+    refute_stub_call '^curl '
+    refute_stub_call 'proton-drive auth login'
+}
+
+@test "proton-drive-cli downloads, verifies SHA-512, and installs the official binary" {
+    mkdir -p "$SANDBOX/dest"
+    printf '#!/bin/sh\necho stub-proton-drive\n' >"$SANDBOX/proton-drive-payload"
+    chmod +x "$SANDBOX/proton-drive-payload"
+    export CURL_STUB_MODE=copy CURL_STUB_SOURCE="$SANDBOX/proton-drive-payload"
+    export PROTON_DRIVE_INSTALL_DIR="$SANDBOX/dest"
+    seed_proton_drive_sha512_stub
+    run_leaf "$SANDBOX/bin" "$REAL_SCRIPTS_DIR/install/apps/proton-drive-cli.sh"
+    assert_success
+    assert_file_exists "$SANDBOX/dest/proton-drive"
+    if [[ ! -x "$SANDBOX/dest/proton-drive" ]]; then
+        fail "proton-drive is not executable"
+    fi
+    assert_output --partial "Installed Proton Drive CLI 0.9.0"
+    assert_output --partial "Sign in later with: proton-drive auth login"
+    assert_stub_call "curl .*https://proton.me/download/drive/cli/0.9.0/$(proton_drive_arch)/proton-drive"
+    refute_stub_call 'musl'
+    assert_stub_call '^sudo install -m 755 '
+    refute_stub_call 'proton-drive auth login'
+    run cat "$STUB_CALL_LOG"
+    refute_line --regexp 'auth login'
+}
+
+@test "proton-drive-cli fails when the download fails" {
+    mkdir -p "$SANDBOX/dest"
+    export CURL_STUB_MODE=fail
+    export PROTON_DRIVE_INSTALL_DIR="$SANDBOX/dest"
+    seed_proton_drive_sha512_stub
+    run_leaf "$SANDBOX/bin" "$REAL_SCRIPTS_DIR/install/apps/proton-drive-cli.sh"
+    assert_failure
+    assert_output --partial 'WARNING: proton-drive download failed'
+    assert_file_not_exists "$SANDBOX/dest/proton-drive"
+}
+
+@test "proton-drive-cli fails when the download is empty" {
+    mkdir -p "$SANDBOX/dest"
+    export CURL_STUB_MODE=empty
+    export PROTON_DRIVE_INSTALL_DIR="$SANDBOX/dest"
+    seed_proton_drive_sha512_stub
+    run_leaf "$SANDBOX/bin" "$REAL_SCRIPTS_DIR/install/apps/proton-drive-cli.sh"
+    assert_failure
+    assert_output --partial 'WARNING: proton-drive download failed'
+    assert_file_not_exists "$SANDBOX/dest/proton-drive"
+    assert_file_not_exists "$TEMP_DIR/proton-drive"
+}
+
+@test "proton-drive-cli fails on a SHA-512 mismatch" {
+    mkdir -p "$SANDBOX/dest" "$SANDBOX/bin"
+    printf 'not-the-official-binary\n' >"$SANDBOX/proton-drive-payload"
+    ln -s "$(command -v sha512sum)" "$SANDBOX/bin/sha512sum"
+    ln -s "$(command -v awk)" "$SANDBOX/bin/awk"
+    export CURL_STUB_MODE=copy CURL_STUB_SOURCE="$SANDBOX/proton-drive-payload"
+    export PROTON_DRIVE_INSTALL_DIR="$SANDBOX/dest"
+    run_leaf "$SANDBOX/bin" "$REAL_SCRIPTS_DIR/install/apps/proton-drive-cli.sh"
+    assert_failure
+    assert_output --partial 'SHA-512 mismatch'
+    assert_file_not_exists "$SANDBOX/dest/proton-drive"
+    assert_file_not_exists "$TEMP_DIR/proton-drive"
+}
+
+@test "proton-drive-cli fails when no SHA-512 tool is available" {
+    mkdir -p "$SANDBOX/dest"
+    printf '#!/bin/sh\n' >"$SANDBOX/proton-drive-payload"
+    export CURL_STUB_MODE=copy CURL_STUB_SOURCE="$SANDBOX/proton-drive-payload"
+    export PROTON_DRIVE_INSTALL_DIR="$SANDBOX/dest"
+    run_leaf '' "$REAL_SCRIPTS_DIR/install/apps/proton-drive-cli.sh"
+    assert_failure
+    assert_output --partial 'neither sha512sum nor shasum is available'
+    assert_file_not_exists "$SANDBOX/dest/proton-drive"
+    assert_file_not_exists "$TEMP_DIR/proton-drive"
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 # Unit tests for src/scripts/lib/apt-repo-add.sh.
-# shellcheck disable=SC2032,SC2329
+# shellcheck disable=SC2030,SC2031,SC2032,SC2329
 
 setup() {
     load ../helpers/setup
@@ -182,4 +182,69 @@ STUB
     assert_stub_call "sudo gpg --dearmor -o $KEYRING_DIR/bruno\.gpg"
     assert_stub_call "sudo chmod 644 $KEYRING_DIR/bruno\.gpg"
     assert_stub_call 'list /etc/apt/sources.list.d/bruno.list debian.usebruno.com'
+}
+
+@test "setup_repo_from_manifest_line tailscale kind calls setup_tailscale_repo" {
+    setup_tailscale_repo() { echo "tailscale-called"; }
+    run setup_repo_from_manifest_line tailscale
+    assert_success
+    assert_output "tailscale-called"
+}
+
+@test "setup_tailscale_repo writes the already-dearmored keyring and list for the host codename" {
+    export TAILSCALE_KEYRINGS_DIR="$KEYRING_DIR"
+    export TAILSCALE_LIST_PATH="$LIST_DIR/tailscale.list"
+    export LSB_CODENAME=noble
+    CURL_STUB_BODY="tailscale-noble-asset"
+    export CURL_STUB_BODY
+    run setup_tailscale_repo
+    assert_success
+    assert_file_exists "$KEYRING_DIR/tailscale-archive-keyring.gpg"
+    assert_file_contains "$KEYRING_DIR/tailscale-archive-keyring.gpg" "tailscale-noble-asset"
+    assert_file_exists "$LIST_DIR/tailscale.list"
+    assert_file_contains "$LIST_DIR/tailscale.list" "tailscale-noble-asset"
+    assert_stub_call "sudo mkdir -p --mode=0755 $KEYRING_DIR"
+    assert_stub_call 'curl .*-fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg'
+    assert_stub_call 'curl .*-fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list'
+    assert_stub_call "sudo install -m 644 .* $KEYRING_DIR/tailscale-archive-keyring.gpg"
+    assert_stub_call "sudo install -m 644 .* $LIST_DIR/tailscale.list"
+    refute_stub_call 'gpg --dearmor'
+    refute_stub_call '^gpg '
+    refute_stub_call 'tailscale up'
+    refute_stub_call 'install.sh'
+}
+
+@test "setup_tailscale_repo uses the detected Ubuntu codename including resolute" {
+    export TAILSCALE_KEYRINGS_DIR="$KEYRING_DIR"
+    export TAILSCALE_LIST_PATH="$LIST_DIR/tailscale.list"
+    export LSB_CODENAME=resolute
+    run setup_tailscale_repo
+    assert_success
+    assert_stub_call 'curl .*-fsSL https://pkgs.tailscale.com/stable/ubuntu/resolute.noarmor.gpg'
+    assert_stub_call 'curl .*-fsSL https://pkgs.tailscale.com/stable/ubuntu/resolute.tailscale-keyring.list'
+}
+
+@test "setup_tailscale_repo is idempotent when the keyring and list already exist" {
+    export TAILSCALE_KEYRINGS_DIR="$KEYRING_DIR"
+    export TAILSCALE_LIST_PATH="$LIST_DIR/tailscale.list"
+    export LSB_CODENAME=noble
+    printf 'existing-key\n' >"$KEYRING_DIR/tailscale-archive-keyring.gpg"
+    printf 'deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/ubuntu noble main\n' >"$LIST_DIR/tailscale.list"
+    run setup_tailscale_repo
+    assert_success
+    assert_file_contains "$KEYRING_DIR/tailscale-archive-keyring.gpg" "existing-key"
+    assert_file_contains "$LIST_DIR/tailscale.list" "pkgs.tailscale.com"
+    refute_stub_call '^curl '
+    refute_stub_call 'sudo install'
+}
+
+@test "setup_tailscale_repo skips when the Ubuntu codename cannot be detected" {
+    export TAILSCALE_KEYRINGS_DIR="$KEYRING_DIR"
+    export TAILSCALE_LIST_PATH="$LIST_DIR/tailscale.list"
+    lsb_release() { return 1; }
+    run setup_tailscale_repo
+    assert_success
+    assert_output --partial "could not detect Ubuntu codename"
+    refute_stub_call '^curl '
+    assert_file_not_exists "$KEYRING_DIR/tailscale-archive-keyring.gpg"
 }

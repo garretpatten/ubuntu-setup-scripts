@@ -144,9 +144,10 @@ install-dir logic) and the container jobs.
 | `src/scripts/install/all.sh`                                | Full install orchestrator (`--cli` for CLI-only)              |
 | `src/scripts/install/cli.sh`                                | Wrapper that runs `install/all.sh --cli`                      |
 | `src/scripts/install/packages/*.packages`                   | Apt package lists (one per line)                              |
-| `src/scripts/install/packages/third-party-cli.packages`     | Docker/NodeSource packages for CLI install                    |
+| `src/scripts/install/packages/third-party-cli.packages`     | Docker/NodeSource/Tailscale packages for CLI install          |
 | `src/scripts/install/packages/third-party-desktop.packages` | Brave/Bruno/Signal packages for full install                  |
 | `src/scripts/install/apps/pass-cli.sh`                      | Proton Pass CLI binary install                                |
+| `src/scripts/install/apps/proton-drive-cli.sh`              | Official Proton Drive CLI binary install                      |
 | `src/scripts/install/dev/projects.sh`                       | Clone all garretpatten repos into `~/Projects`                |
 | `src/scripts/lib/apt-packages.sh`                           | `install_apt_packages_from_file` helper                       |
 | `src/scripts/install/`                                      | `packages/`, `apps/`, `dev/`, `shell/`, `post-install/`       |

@@ -17,6 +17,7 @@ validate_nvm
 validate_dev
 validate_security_cli
 validate_pass_cli
+validate_proton_drive_cli
 validate_shell
 
 finish_validation 'CLI install validation'
