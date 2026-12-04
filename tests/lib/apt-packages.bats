@@ -76,9 +76,28 @@ teardown() {
     run install_apt_packages_from_file "$PACKAGES_FILE"
     assert_success
     assert_stub_call 'apt-get install -y --no-install-recommends git curl jq$'
+    # The fallback refreshes the index so archive drift cannot fail the
+    # retries with the same stale-version 404s.
+    assert_stub_call 'apt-get update'
     assert_stub_call 'apt-get install -y --no-install-recommends git$'
     assert_stub_call 'apt-get install -y --no-install-recommends curl$'
     assert_stub_call 'apt-get install -y --no-install-recommends jq$'
+}
+
+@test "fallback refreshes the apt index between the failed batch and the first retry" {
+    APT_GET_FAIL_PACKAGE=curl
+    export APT_GET_FAIL_PACKAGE
+    run install_apt_packages_from_file "$PACKAGES_FILE"
+    assert_success
+    batch_line="$(stub_calls | grep -n 'apt-get install -y --no-install-recommends git curl jq$' | head -1 | cut -d: -f1)"
+    update_line="$(stub_calls | grep -n 'apt-get update -y$' | head -1 | cut -d: -f1)"
+    retry_line="$(stub_calls | grep -n 'apt-get install -y --no-install-recommends git$' | head -1 | cut -d: -f1)"
+    if [[ -z "$batch_line" || -z "$update_line" || -z "$retry_line" ]]; then
+        fail "missing batch/update/retry call:"$'\n'"$(stub_calls)"
+    fi
+    if [[ "$batch_line" -ge "$update_line" || "$update_line" -ge "$retry_line" ]]; then
+        fail "expected batch < update < first retry, got lines $batch_line/$update_line/$retry_line:"$'\n'"$(stub_calls)"
+    fi
 }
 
 @test "install_apt_packages_from_files combines lists and batch-installs them" {
@@ -135,6 +154,7 @@ teardown() {
     export APT_GET_FAIL_PACKAGE
     run install_collected_packages_individually
     assert_success
+    assert_stub_call 'apt-get update'
     assert_stub_call 'apt-get install -y --no-install-recommends git$'
     assert_stub_call 'apt-get install -y --no-install-recommends curl$'
     assert_stub_call 'apt-get install -y --no-install-recommends jq$'
