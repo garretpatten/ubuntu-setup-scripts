@@ -65,6 +65,15 @@ DEB_SCRIPTS=(
     apps/proton-pass.sh
 )
 
+# The install tiers all resolve apt packages from the local index, and a
+# standalone run (run-install.sh, npm run install:*) has no preflight to
+# refresh it first: a runner image's baked lists or an idle machine's
+# index can reference versions the mirror has already superseded, which
+# 404s the fetches. One update before the first install keeps every tier
+# on the current archive; line ~104 refreshes again after third-party
+# repos and PPAs change the sources.
+sudo apt-get update -y || true
+
 echo "==> Installing base apt packages..."
 install_apt_packages_from_file "$DIR/packages/base.packages"
 
