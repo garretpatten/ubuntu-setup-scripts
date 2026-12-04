@@ -14,12 +14,22 @@ append_packages_from_file() {
     _packages_ref+=("${file_packages[@]}")
 }
 
+# A batch failure is commonly the archive moving under a long install:
+# a newly published point release 404s the exact version the local index
+# still lists. Refresh the index once (best-effort) so the individual
+# retries resolve against the current archive.
+refresh_apt_index() {
+    echo "==> Batch install failed; refreshing the apt index before the individual retries..." >&2
+    sudo apt-get update -y || true
+}
+
 install_apt_packages_individually() {
     local optional="${1:-}"
     shift
     local -a packages=("$@")
     local pkg
 
+    refresh_apt_index
     for pkg in "${packages[@]}"; do
         if [[ "$optional" == optional ]]; then
             sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$pkg" || true
@@ -107,6 +117,7 @@ install_collected_packages_individually() {
     local optional="${1:-}"
     local pkg
 
+    refresh_apt_index
     # shellcheck disable=SC2153,SC2154
     for pkg in "${PACKAGES[@]}"; do
         if [[ "$optional" == optional ]]; then
