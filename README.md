@@ -242,6 +242,26 @@ and the home directory layout round it out. The Ubuntu Server tier appends
 maintenance, and Watchtower — see
 [Ubuntu Server (home server)](#ubuntu-server-home-server).
 
+### Daily dotfiles sync
+
+Machines converge by pulling the clone, never by re-provisioning:
+`config/dotfiles-sync.sh` provisions a systemd user timer
+(`~/.config/systemd/user/dotfiles-sync.{service,timer}`, `OnCalendar=daily`
+with `Persistent=true` so missed runs catch up on boot) that runs
+`~/.local/bin/dotfiles-sync` — a thin launcher that sources this repository's
+`lib/dotfiles-sync.sh`, so job fixes flow with the repo. The job fast-forward-only
+pulls `~/Projects/dotfiles`, updates pinned submodules (never `--remote`),
+re-runs the `config/dotfiles.sh` relink pass (newly added apps, the
+opencode/ghostty hybrids, manifest entries), and restores Neovim plugins from
+the repo's `lazy-lock.json` (`nvim --headless "+Lazy! restore" +qa`). If the
+clone is dirty, has local commits, or cannot fast-forward, the run is skipped
+with an unobtrusive notification — never stash, never reset, never force — and
+retries the next day; every handled outcome exits 0 and logs to
+`${XDG_STATE_HOME:-~/.local/state}/dotfiles-sync.log`. Set
+`DOTFILES_SYNC_NOTIFY=0` in `~/.local_extras` on machines that should stay
+silent. The sync is owned by this repository per OS: the macOS sibling repos
+ship the same job as a launchd LaunchAgent.
+
 ## Testing
 
 Tests come in two layers:

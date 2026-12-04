@@ -11,7 +11,12 @@ copy entries; all resolve their source with `dotfiles_root`, which ensures a pro
 clone of the dotfiles repository at `~/Projects/dotfiles` (cloned on demand from the
 canonical URL). `~/.config` symlinks and home-file links/copies must point at that
 clone — **never** at a nested copy of the dotfiles files inside this repository. `run-config.sh` and `master.sh` ensure the
-dotfiles clone before running config. Project repositories are cloned into `~/Projects`
+dotfiles clone before running config. Machines converge daily by pulling the clone:
+`config/dotfiles-sync.sh` provisions the systemd user timer whose job
+(`lib/dotfiles-sync.sh`) fast-forward-only pulls, updates pinned submodules,
+re-runs the relink pass, and restores nvim plugins, skipping with a
+notification on any local divergence — the sync is owned here, so machines
+never re-provision to converge. Project repositories are cloned into `~/Projects`
 by `dev/projects.sh`, which delegates to the existing `git-scripts/clone-all.sh` from
 `garretpatten/system-scripts` (bootstrapped on demand) rather than maintaining its own
 repository list.
@@ -142,6 +147,7 @@ install-dir logic) and the container jobs.
 | `src/scripts/lib/gnome-session.sh`                          | Skip GNOME config when not on GNOME                                                           |
 | `src/scripts/lib/zsh-login.sh`                              | `.zshrc` pass-cli guard for provisioning                                                      |
 | `src/scripts/lib/dotfiles-install.sh`                       | `dotfiles_root`, clone ensure, tier linkers + hybrids                                         |
+| `src/scripts/lib/dotfiles-sync.sh`                          | Daily sync job: ff-only pull, pinned submodules, relink, Lazy restore                         |
 | `src/scripts/lib/projects.sh`                               | `run_clone_all` — clone garretpatten repos via system-scripts                                 |
 | `src/scripts/install/all.sh`                                | Full install orchestrator (`--cli`/`--server` for those tiers)                                |
 | `src/scripts/install/cli.sh`                                | Wrapper that runs `install/all.sh --cli`                                                      |
@@ -158,6 +164,7 @@ install-dir logic) and the container jobs.
 | `src/scripts/config/<category>/`                            | Dotfiles/GNOME/system config + `all.sh`                                                       |
 | `src/scripts/server.sh`                                     | Ubuntu Server one-shot (preflight + server install + config + extras)                         |
 | `src/scripts/config/server/`                                | Home-server extras: tailscale0 UFW rule, guarded reboot window, maintenance timer, Watchtower |
+| `src/scripts/config/dotfiles-sync.sh`                       | Provision the daily sync launcher + systemd user timer (issue #108)                           |
 | `scripts/lib/validate-installs-sections.sh`                 | Shared install validation sections                                                            |
 | `scripts/lib/validate-config-sections.sh`                   | Shared config validation sections                                                             |
 | `scripts/validate-installs-cli.sh`                          | Validate CLI-only install outcomes                                                            |

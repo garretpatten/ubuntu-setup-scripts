@@ -117,6 +117,25 @@ validate_config_home_files() {
     check_clone_path vimrc "$HOME/.vimrc"
 }
 
+# Daily pull-to-update sync for the dotfiles clone (issue #108). The
+# launcher and user units are provisioned files, checked unconditionally;
+# the enabled check needs a user systemd session and skips cleanly
+# headless, like the GNOME sections.
+validate_config_dotfiles_sync() {
+    section 'Dotfiles daily sync'
+    check_path dotfiles-sync-launcher "$HOME/.local/bin/dotfiles-sync"
+    check_path dotfiles-sync-service "$HOME/.config/systemd/user/dotfiles-sync.service"
+    check_path dotfiles-sync-timer "$HOME/.config/systemd/user/dotfiles-sync.timer"
+    if ! command -v systemctl >/dev/null 2>&1 ||
+        ! systemctl --user is-system-running >/dev/null 2>&1; then
+        pass dotfiles-sync-timer-enabled 'skipped: no user systemd session'
+    elif systemctl --user is-enabled dotfiles-sync.timer >/dev/null 2>&1; then
+        pass dotfiles-sync-timer-enabled 'dotfiles-sync.timer enabled'
+    else
+        fail dotfiles-sync-timer-enabled 'systemctl --user enable --now dotfiles-sync.timer'
+    fi
+}
+
 validate_config_git() {
     section 'Git'
     credential_helper="/usr/share/doc/git/contrib/credential/libsecret/git-credential-libsecret"
