@@ -1,0 +1,37 @@
+#!/bin/bash
+# Fake flatpak. Records its arguments in $STUB_CALL_LOG. Added remotes are
+# tracked in $FLATPAK_STUB_STATE (one name per line) so `flatpak remotes`
+# reflects prior remote-add calls. FLATPAK_STUB_REMOTE_ADD_RC makes
+# remote-add fail with that exit status.
+
+echo "flatpak $*" >>"${STUB_CALL_LOG:-/dev/null}"
+
+command_name="${1:-}"
+shift || true
+
+case "$command_name" in
+remote-add)
+    if [[ -n "${FLATPAK_STUB_REMOTE_ADD_RC:-}" ]]; then
+        echo "flatpak: simulated remote-add failure" >&2
+        exit "$FLATPAK_STUB_REMOTE_ADD_RC"
+    fi
+    remote_name=""
+    for arg in "$@"; do
+        case "$arg" in
+        -*) ;;
+        *)
+            remote_name="$arg"
+            break
+            ;;
+        esac
+    done
+    if [[ -n "$remote_name" ]]; then
+        echo "$remote_name" >>"${FLATPAK_STUB_STATE:-/dev/null}"
+    fi
+    ;;
+remotes)
+    if [[ -s "${FLATPAK_STUB_STATE:-}" ]]; then
+        sort -u "$FLATPAK_STUB_STATE"
+    fi
+    ;;
+esac
