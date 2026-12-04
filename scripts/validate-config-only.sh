@@ -13,6 +13,7 @@ validate_config_dotfiles
 validate_config_tmux
 validate_config_home
 validate_config_home_files
+validate_config_dotfiles_sync
 
 section 'System'
 validate_config_system_core
