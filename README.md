@@ -4,32 +4,37 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/garretpatten/ubuntu-setup-scripts/test-runner.yaml?branch=master&label=Ubuntu%20CI&logo=github&style=flat-square)](https://github.com/garretpatten/ubuntu-setup-scripts/actions/workflows/test-runner.yaml)
 [![Platform: Ubuntu](https://img.shields.io/badge/platform-Ubuntu-E95420?style=flat-square&logo=ubuntu&logoColor=white)](https://ubuntu.com)
 
-Provisioning for a personal Ubuntu desktop: install scripts under
+Provisioning for a personal Ubuntu desktop or server: install scripts under
 `src/scripts/install/`, dotfiles and system config under `src/scripts/config/`,
-orchestrated by `master.sh`.
+orchestrated by `master.sh` (desktop) and `server.sh` (server).
 
 ```bash
-npm run all             # install + config
+npm run all             # install + config (desktop)
 npm run install:cli     # CLI-only install
+npm run install:server  # Ubuntu Server install (CLI tier + server packages)
 npm run install:all     # full install (CLI + desktop/native)
 npm run config          # config only (ensures the dotfiles clone is present)
+npm run server          # Ubuntu Server one-shot (install + config + extras)
 ```
 
 Direct bash equivalents (from `src/scripts/`):
 
 ```bash
-bash master.sh          # install + config
-bash run-install.sh cli # CLI-only install
-bash run-install.sh all # full install (default)
-bash run-config.sh      # config only
+bash master.sh              # install + config (desktop)
+bash run-install.sh cli     # CLI-only install
+bash run-install.sh server  # Ubuntu Server install (CLI tier + server packages)
+bash run-install.sh all     # full install (default)
+bash run-config.sh          # config only
+bash server.sh              # Ubuntu Server one-shot (install + config + extras)
 ```
 
-CI runs six jobs on `ubuntu-latest`:
+CI runs seven jobs on `ubuntu-latest`:
 
 - `changes`: path detection — do `src/scripts/**`, `scripts/**`, `.gitmodules`, or
   the workflow itself change?
 - `unit-tests`: ShellCheck on `tests/`, then `bats --recursive tests/`
 - `test-cli`: `run-install.sh cli` → `validate-installs-cli.sh`
+- `test-server`: `server.sh` → `validate-server.sh` (server install + config + extras)
 - `test-config`: `run-config.sh` → `validate-config-only.sh`
 - `test-full`: `run-install.sh all` → `validate-installs.sh`
 - `test-master`: `master.sh` → `validate.sh` (full installs + config)
@@ -54,8 +59,9 @@ Each app uses one install path:
 | Path                          | Role                                                                               |
 | ----------------------------- | ---------------------------------------------------------------------------------- |
 | `install/preflight/`          | apt update, essentials (git, curl, universe), timezone                             |
-| `install/all.sh`              | Full install orchestrator (`--cli` for CLI-only mode)                              |
+| `install/all.sh`              | Full install orchestrator (`--cli` for CLI-only, `--server` for the server tier)   |
 | `install/cli.sh`              | Thin wrapper that runs `install/all.sh --cli`                                      |
+| `install/server.sh`           | Thin wrapper that runs `install/all.sh --server`                                   |
 | `install/packages/*.packages` | One apt package per line; installed by `install/all.sh`                            |
 | `install/repos/manifest`      | Third-party apt repo definitions consumed by `install/repos/setup.sh`              |
 | `install/snaps.txt`           | Snap packages installed by `install/apps/snaps.sh`                                 |
@@ -63,16 +69,18 @@ Each app uses one install path:
 | `install/dev/`                | NodeSource, nvm, LSP language stacks, rustup, gems, pip/npm tools, project cloning |
 | `install/shell/`              | Ghostty, Meslo font, Oh My Posh                                                    |
 | `install/post-install/`       | apt maintain, Docker service, tldr cache, completion banner                        |
+| `server.sh`                   | Ubuntu Server one-shot: preflight + server install + config + home-server extras   |
 
 ### Validation scripts (`scripts/`)
 
-| Script                     | Use with                                   |
-| -------------------------- | ------------------------------------------ |
-| `validate-installs-cli.sh` | After `run-install.sh cli`                 |
-| `validate-installs.sh`     | After `run-install.sh all` or `master.sh`  |
-| `validate-config-only.sh`  | After `run-config.sh`                      |
-| `validate-config.sh`       | After `master.sh` or full install + config |
-| `validate.sh`              | After `master.sh` (installs + config)      |
+| Script                     | Use with                                      |
+| -------------------------- | --------------------------------------------- |
+| `validate-installs-cli.sh` | After `run-install.sh cli`                    |
+| `validate-server.sh`       | After `server.sh` (install + config + extras) |
+| `validate-installs.sh`     | After `run-install.sh all` or `master.sh`     |
+| `validate-config-only.sh`  | After `run-config.sh`                         |
+| `validate-config.sh`       | After `master.sh` or full install + config    |
+| `validate.sh`              | After `master.sh` (installs + config)         |
 
 ### Package lists (`install/packages/`)
 
@@ -80,6 +88,7 @@ Each app uses one install path:
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | `base.packages`                | CLI and security tools (bat, gh, jq, ripgrep, tldr/tealdeer, ufw, nmap, exiftool, age, yamllint, libfuse2t64, …) |
 | `shell.packages`               | zsh, tmux, fonts, plugins                                                                                        |
+| `server.packages`              | Server tier: needrestart (ufw and unattended-upgrades already come from `base.packages`)                         |
 | `media.packages`               | vlc, ffmpeg, gstreamer                                                                                           |
 | `desktop.packages`             | GNOME Tweaks, shell extensions, extension tooling                                                                |
 | `input-methods.packages`       | Cangjie/Chewing/Pinyin IME tables (desktop; input-source gsettings stay manual)                                  |
@@ -132,6 +141,67 @@ manually, so no local server checkout is provisioned.
 - apt update/upgrade, essentials, universe, timezone (Los Angeles)
 - Docker and Tailscale (`tailscaled`) services enabled; UFW rules in `config/security/` (LocalSend, Docker DNS, ufw-docker)
 
+## Ubuntu Server (home server)
+
+The `server` tier targets an always-on Ubuntu Server box: the CLI install
+tier plus `server.packages` (`needrestart`), the full config suite (GNOME
+parts skip cleanly headless), and the home-server extras in
+`config/server/` ([issue #113](https://github.com/garretpatten/ubuntu-setup-scripts/issues/113)).
+
+```bash
+npm run install:server  # or: bash src/scripts/run-install.sh server
+npm run server         # or: bash src/scripts/server.sh (install + config + extras)
+```
+
+Nothing listens publicly: no openssh-server, no fail2ban. Reach the box
+over Tailscale and enable Tailscale SSH manually after provisioning — the
+scripts never run auth commands:
+
+```bash
+sudo tailscale up --ssh
+```
+
+### `~/.server-extras`
+
+Optional user config, never committed (pairs with `~/.local_extras`);
+sourced by the provisioning scripts and by the runtime reboot guard.
+Defaults apply when the file is absent.
+
+| Variable                      | Default        | Used                                                      |
+| ----------------------------- | -------------- | --------------------------------------------------------- |
+| `SERVER_REBOOT_TIME`          | `04:30`        | daily reboot-window timer (baked in at provisioning)      |
+| `SERVER_PROTECTED_UNITS`      | _(empty)_      | units that defer a reboot while active (checked live)     |
+| `SERVER_BUSY_LOCKS`           | _(empty)_      | flock paths that defer a reboot while held (checked live) |
+| `SERVER_WATCHTOWER_SCHEDULE`  | `0 15 3 * * 0` | weekly Watchtower run, Sun 03:15                          |
+| `SERVER_MAINTENANCE_CALENDAR` | `Sun 05:00`    | weekly apt/docker maintenance                             |
+
+### Reboots and scheduled jobs
+
+`unattended-upgrades` never reboots on its own (`Automatic-Reboot` stays
+`false`). A daily `reboot-window` oneshot reboots only when
+`/run/reboot-required` exists, no `SERVER_PROTECTED_UNITS` unit is active,
+and no `SERVER_BUSY_LOCKS` path is flock-held — so scheduled non-container
+jobs (backup-manager, opencode automations) are never interrupted
+mid-flight; the reboot lands the next night the window is clear.
+
+- Run scheduled non-container jobs as systemd timers with `Persistent=true`
+  where possible; list their units in `SERVER_PROTECTED_UNITS`.
+- Wrap cron jobs with `flock` on a `SERVER_BUSY_LOCKS` path.
+- A protected job that always spans the window defers reboots forever —
+  schedule it outside the 03:00–05:00 quiet block.
+- Run containers with `restart: unless-stopped` so they self-resume after
+  any reboot.
+
+Weekly rhythm (Sundays): Watchtower updates containers at 03:15, the
+reboot window checks daily at 04:30, and maintenance (`apt-get
+autoremove --purge -y`, `apt-get autoclean`, `docker system prune -f` —
+never `--volumes`) runs Sunday 05:00.
+
+Watchtower never recreates an existing container: change
+`SERVER_WATCHTOWER_SCHEDULE`, `docker rm watchtower`, then re-provision.
+Opt individual containers out with the
+`com.centurylinklabs.watchtower.enable=false` label.
+
 ## Explicitly not installed
 
 These are **not** provisioned by this repo (remove from old notes or other dotfiles if you still expect them):
@@ -167,7 +237,10 @@ drive-menu, ding, tiling-assistant, blur-my-shell, ubuntu-appindicators; Ubuntu
 dock disabled; blur-my-shell installs from its GitHub release because apt does
 not carry it), and `~/.config/user-dirs.dirs` pins that keep Music/Public/Templates
 from regenerating. UFW defaults and rules (LocalSend, Docker DNS, ufw-docker)
-and the home directory layout round it out.
+and the home directory layout round it out. The Ubuntu Server tier appends
+`config/server/` — the tailscale0 UFW rule, the guarded reboot window, weekly
+maintenance, and Watchtower — see
+[Ubuntu Server (home server)](#ubuntu-server-home-server).
 
 ## Testing
 

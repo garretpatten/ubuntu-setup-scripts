@@ -1,0 +1,4 @@
+# Server-only apt packages for the Ubuntu Server tier (issue #113).
+# ufw and unattended-upgrades already come from base.packages.
+
+needrestart
