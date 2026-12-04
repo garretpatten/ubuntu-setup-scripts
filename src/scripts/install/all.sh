@@ -17,7 +17,11 @@ INSTALL_MODE="${INSTALL_MODE#-}"
 INSTALL_MODE="${INSTALL_MODE#-}"
 
 is_desktop() {
-    [[ "$INSTALL_MODE" != cli ]]
+    [[ "$INSTALL_MODE" != cli && "$INSTALL_MODE" != server ]]
+}
+
+is_server() {
+    [[ "$INSTALL_MODE" == server ]]
 }
 
 PACKAGES=()
@@ -66,6 +70,11 @@ install_apt_packages_from_file "$DIR/packages/base.packages"
 
 echo "==> Installing shell apt packages..."
 install_apt_packages_from_file "$DIR/packages/shell.packages"
+
+if is_server; then
+    echo "==> Installing server apt packages..."
+    install_apt_packages_from_file "$DIR/packages/server.packages"
+fi
 
 if is_desktop; then
     echo "==> Installing media apt packages..."

@@ -347,3 +347,34 @@ validate_config_system() {
     validate_config_ufw
     validate_config_system_core
 }
+
+# Home-server extras (issue #113): validated after src/scripts/server.sh.
+validate_server_extras() {
+    section 'Server extras'
+    check_dpkg needrestart needrestart
+    if sudo ufw status 2>/dev/null | grep -q 'tailscale0'; then
+        pass ufw-tailscale 'inbound allowed on tailscale0'
+    else
+        fail ufw-tailscale 'ufw allow in on tailscale0'
+    fi
+    check_path reboot-window-guard /usr/local/sbin/server-reboot-window
+    check_path reboot-window-service /etc/systemd/system/reboot-window.service
+    check_path reboot-window-timer /etc/systemd/system/reboot-window.timer
+    if systemctl is-enabled reboot-window.timer >/dev/null 2>&1; then
+        pass reboot-window-timer-enabled 'reboot-window.timer enabled'
+    else
+        fail reboot-window-timer-enabled 'systemctl is-enabled reboot-window.timer'
+    fi
+    check_path server-maintenance-service /etc/systemd/system/server-maintenance.service
+    check_path server-maintenance-timer /etc/systemd/system/server-maintenance.timer
+    if systemctl is-enabled server-maintenance.timer >/dev/null 2>&1; then
+        pass server-maintenance-timer-enabled 'server-maintenance.timer enabled'
+    else
+        fail server-maintenance-timer-enabled 'systemctl is-enabled server-maintenance.timer'
+    fi
+    if sudo docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx watchtower; then
+        pass watchtower-container 'docker container watchtower'
+    else
+        fail watchtower-container 'docker container: watchtower'
+    fi
+}
