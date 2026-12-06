@@ -1,0 +1,5 @@
+#!/bin/bash
+# Fake setvtrgb: record the invocation and succeed. A real setvtrgb would
+# touch the host's virtual consoles.
+echo "setvtrgb $*" >>"${STUB_CALL_LOG:-/dev/null}"
+exit 0

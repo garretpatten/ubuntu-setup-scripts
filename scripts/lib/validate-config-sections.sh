@@ -74,9 +74,9 @@ validate_config_cooldown_configs() {
 
 validate_config_tmux() {
     section 'Tmux'
-    check_path tmux-tpm "$HOME/.tmux/plugins/tpm/tpm"
-    check_path tmux-plugin-resurrect "$HOME/.tmux/plugins/tmux-resurrect"
-    check_path tmux-plugin-continuum "$HOME/.tmux/plugins/tmux-continuum"
+    check_path tmux-tpm "$HOME/.config/tmux/plugins/tpm/tpm"
+    check_path tmux-plugin-resurrect "$HOME/.config/tmux/plugins/tmux-resurrect"
+    check_path tmux-plugin-continuum "$HOME/.config/tmux/plugins/tmux-continuum"
     check_clone_path tmux-config "$HOME/.config/tmux/tmux.conf"
     if [[ -e "$HOME/.tmux.conf" ]]; then
         fail tmux-shim-retired "$HOME/.tmux.conf should not exist"
@@ -183,6 +183,17 @@ validate_config_system_core() {
         pass apport-disabled /etc/default/apport
     else
         fail apport-disabled 'enabled=0 in /etc/default/apport'
+    fi
+}
+
+# TTY gruvbox palette (config/system/tty-gruvbox-palette.sh).
+validate_config_tty_palette() {
+    check_path tty-palette /etc/vtrgb-gruvbox
+    check_path tty-palette-unit /etc/systemd/system/console-gruvbox.service
+    if systemctl is-enabled console-gruvbox.service >/dev/null 2>&1; then
+        pass tty-palette-enabled 'console-gruvbox.service enabled'
+    else
+        fail tty-palette-enabled 'console-gruvbox.service not enabled'
     fi
 }
 
@@ -365,6 +376,7 @@ validate_config_system() {
     section 'System'
     validate_config_ufw
     validate_config_system_core
+    validate_config_tty_palette
 }
 
 # Home-server extras (issue #113): validated after src/scripts/server.sh.

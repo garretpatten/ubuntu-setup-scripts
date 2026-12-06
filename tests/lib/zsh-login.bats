@@ -58,7 +58,7 @@ STUB
     chmod +x "$SANDBOX/bin/zsh"
     run zsh_login_safe "$SANDBOX/bin/zsh"
     assert_success
-    assert_stub_call "timeout 5 $SANDBOX/bin/zsh -ic exit 0"
+    assert_stub_call "timeout --foreground -k 2 5 $SANDBOX/bin/zsh -ic exit 0"
 }
 
 @test "zsh_login_safe falls back to zsh -fc when timeout is missing" {

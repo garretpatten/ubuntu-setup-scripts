@@ -1,8 +1,11 @@
 #!/bin/bash
 
-tpm_dir="${HOME}/.tmux/plugins/tpm"
-plugins_dir="${HOME}/.tmux/plugins"
+# tmux.conf pins TMUX_PLUGIN_MANAGER_PATH to the TPM XDG default for a config
+# at ~/.config/tmux/tmux.conf, so plugins must land in ~/.config/tmux/plugins.
+tpm_dir="${HOME}/.config/tmux/plugins/tpm"
+plugins_dir="${HOME}/.config/tmux/plugins"
 conf="${HOME}/.config/tmux/tmux.conf"
+legacy_plugins_dir="${HOME}/.tmux/plugins"
 
 if ! command -v git >/dev/null 2>&1; then
     echo "git unavailable; skipping tmux plugin install" >&2
@@ -15,6 +18,10 @@ if [[ ! -f "$conf" ]]; then
 fi
 
 mkdir -p "$plugins_dir"
+# Migrate an install from the pre-XDG ~/.tmux/plugins layout out of the way.
+if [[ -d "$legacy_plugins_dir" && ! -d "${plugins_dir}/tpm" ]]; then
+    mv "$legacy_plugins_dir" "${legacy_plugins_dir}.dotfiles-bak-$(date +%Y%m%d%H%M%S)"
+fi
 if [[ ! -x "$tpm_dir/tpm" ]]; then
     GIT_TERMINAL_PROMPT=0 git clone --depth=1 https://github.com/tmux-plugins/tpm "$tpm_dir" 2>/dev/null || true
 fi

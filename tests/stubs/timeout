@@ -7,6 +7,14 @@ if [[ -n "${TIMEOUT_STUB_RC:-}" ]]; then
     exit "${TIMEOUT_STUB_RC}"
 fi
 
+# Drop leading signal options (e.g. --foreground, -k SECONDS).
+while [[ "${1:-}" == -* ]]; do
+    if [[ "$1" == "-k" ]]; then
+        shift 2
+    else
+        shift
+    fi
+done
 # Drop the duration argument and run the rest.
 shift
 exec "$@"
