@@ -74,9 +74,9 @@ validate_config_cooldown_configs() {
 
 validate_config_tmux() {
     section 'Tmux'
-    check_path tmux-tpm "$HOME/.tmux/plugins/tpm/tpm"
-    check_path tmux-plugin-resurrect "$HOME/.tmux/plugins/tmux-resurrect"
-    check_path tmux-plugin-continuum "$HOME/.tmux/plugins/tmux-continuum"
+    check_path tmux-tpm "$HOME/.config/tmux/plugins/tpm/tpm"
+    check_path tmux-plugin-resurrect "$HOME/.config/tmux/plugins/tmux-resurrect"
+    check_path tmux-plugin-continuum "$HOME/.config/tmux/plugins/tmux-continuum"
     check_clone_path tmux-config "$HOME/.config/tmux/tmux.conf"
     if [[ -e "$HOME/.tmux.conf" ]]; then
         fail tmux-shim-retired "$HOME/.tmux.conf should not exist"
@@ -115,6 +115,20 @@ validate_config_home_files() {
     check_clone_path zshrc "$HOME/.zshrc"
     check_clone_path zshenv "$HOME/.zshenv"
     check_clone_path vimrc "$HOME/.vimrc"
+    # The account's login shell (config/shell/chsh-zsh.sh). Compare the
+    # passwd entry, not $SHELL: the variable holds the session's shell and
+    # stays stale until re-login. Skipped without zsh (config-only runs on
+    # images without the install tier).
+    local zsh_bin login_shell
+    zsh_bin="$(command -v zsh 2>/dev/null || true)"
+    login_shell="$(getent passwd "$(id -un)" | cut -d: -f7)"
+    if [[ -z "$zsh_bin" ]]; then
+        pass login-shell 'skipped: zsh not installed'
+    elif [[ "$login_shell" == "$zsh_bin" ]]; then
+        pass login-shell "login shell $login_shell"
+    else
+        fail login-shell "login shell is ${login_shell:-unset}; chsh -s $zsh_bin $(id -un)"
+    fi
 }
 
 # Daily pull-to-update sync for the dotfiles clone (issue #108). The
@@ -150,21 +164,31 @@ validate_config_git() {
     else
         fail git-hooks-path 'git config --global core.hooksPath'
     fi
-    if [[ "$(git config --global --get commit.gpgsign 2>/dev/null)" == 'true' ]]; then
-        pass git-commit-signing 'commit.gpgsign true'
-    else
-        fail git-commit-signing 'git config --global commit.gpgsign true'
-    fi
-    if [[ "$(git config --global --get user.signingkey 2>/dev/null)" == '64E5152761C10A3B' ]]; then
+    # Signing config (config/dev/gitconfig.sh): a fresh machine gets a
+    # placeholder signing key and unsigned commits until the per-machine
+    # GPG key is created. The failure mode to catch is commit.gpgsign
+    # enabled without a working key — every commit would fail.
+    if [[ -n "$(git config --global --get user.signingkey 2>/dev/null)" ]]; then
         pass git-signingkey 'user.signingkey set'
     else
         fail git-signingkey 'git config --global user.signingkey'
     fi
+    if [[ "$(git config --global --get commit.gpgsign 2>/dev/null)" != 'true' ]]; then
+        pass git-commit-signing 'signing off until a working key is configured'
+    elif echo test |
+        gpg --batch --yes --clearsign -u "$(git config --global user.signingkey)" >/dev/null 2>&1; then
+        pass git-commit-signing 'commit.gpgsign true (signing key works)'
+    else
+        fail git-commit-signing 'commit.gpgsign true but the signing key cannot sign'
+    fi
+    # The gh CLI per-URL override must be gone: the global libsecret helper
+    # serves github.com/gist.github.com, so one keyring credential covers
+    # every repo (config/dev/gitconfig.sh).
     if git config --global --get-all credential.https://github.com.helper 2>/dev/null |
         grep -qxF '!/usr/bin/gh auth git-credential'; then
-        pass git-gh-helper 'gh auth git-credential for https://github.com'
+        fail git-gh-helper 'gh auth git-credential override still set for https://github.com'
     else
-        fail git-gh-helper 'git config credential.https://github.com.helper "!/usr/bin/gh auth git-credential"'
+        pass git-gh-helper 'libsecret serves https://github.com (no gh override)'
     fi
 }
 
@@ -183,6 +207,17 @@ validate_config_system_core() {
         pass apport-disabled /etc/default/apport
     else
         fail apport-disabled 'enabled=0 in /etc/default/apport'
+    fi
+}
+
+# TTY gruvbox palette (config/system/tty-gruvbox-palette.sh).
+validate_config_tty_palette() {
+    check_path tty-palette /etc/vtrgb-gruvbox
+    check_path tty-palette-unit /etc/systemd/system/console-gruvbox.service
+    if systemctl is-enabled console-gruvbox.service >/dev/null 2>&1; then
+        pass tty-palette-enabled 'console-gruvbox.service enabled'
+    else
+        fail tty-palette-enabled 'console-gruvbox.service not enabled'
     fi
 }
 
@@ -365,6 +400,7 @@ validate_config_system() {
     section 'System'
     validate_config_ufw
     validate_config_system_core
+    validate_config_tty_palette
 }
 
 # Home-server extras (issue #113): validated after src/scripts/server.sh.

@@ -106,8 +106,8 @@ shfmt -d <changed shell files> # .sh/.bash/.zsh + shebang'd extensionless; shfmt
 scripts under `src/scripts/install/` and `src/scripts/config/`. Install bats locally with
 `./scripts/install-bats.sh`, then run `npm run test:shell` or
 `bats --recursive tests/`. Tests sandbox `HOME` and stub apt, add-apt-repository,
-snap, sudo, systemctl, timeout, curl, wget, gpg, dpkg, and lsb_release; they must not
-use the network or real credentials.
+snap, sudo, systemctl, timeout, curl, wget, gpg, dpkg, lsb_release, and console
+tools (chsh, getent, setvtrgb); they must not use the network or real credentials.
 
 `scripts/check-shellcheck.sh` ShellChecks changed `*.sh` / `*.bash` / `*.zsh` /
 `*.bats` files vs `origin/master`. The `unit-tests` job also ShellChecks every
@@ -164,6 +164,7 @@ install-dir logic) and the container jobs.
 | `src/scripts/config/<category>/`                            | Dotfiles/GNOME/system config + `all.sh`                                                       |
 | `src/scripts/server.sh`                                     | Ubuntu Server one-shot (preflight + server install + config + extras)                         |
 | `src/scripts/config/server/`                                | Home-server extras: tailscale0 UFW rule, guarded reboot window, maintenance timer, Watchtower |
+| `src/scripts/config/system/tty-gruvbox-palette.sh`          | TTY gruvbox palette: setvtrgb map + oneshot boot unit for bare Linux consoles                 |
 | `src/scripts/config/dotfiles-sync.sh`                       | Provision the daily sync launcher + systemd user timer (issue #108)                           |
 | `scripts/lib/validate-installs-sections.sh`                 | Shared install validation sections                                                            |
 | `scripts/lib/validate-config-sections.sh`                   | Shared config validation sections                                                             |

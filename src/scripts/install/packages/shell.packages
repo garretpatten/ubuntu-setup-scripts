@@ -1,5 +1,6 @@
 fonts-font-awesome
 fonts-firacode
+lm-sensors
 tmux
 zsh
 zsh-autosuggestions

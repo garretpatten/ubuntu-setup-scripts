@@ -4,4 +4,7 @@ if [[ "${SYSTEMCTL_FAIL:-}" == "1" ]]; then
     echo "systemctl stub: failing" >&2
     exit 1
 fi
+if [[ "$1" == "is-enabled" && "${SYSTEMCTL_IS_ENABLED_FAIL:-}" == "1" ]]; then
+    exit 1
+fi
 exit 0

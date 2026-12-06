@@ -1,0 +1,11 @@
+#!/bin/bash
+# Fake getent: emit a controlled passwd line when GETENT_PASSWD_SHELL is set,
+# so tests can pin the account's login shell without touching the host.
+# Everything else passes through to the real getent.
+if [[ "$1" == "passwd" && -n "${GETENT_PASSWD_SHELL:-}" ]]; then
+    printf '%s:x:%s:%s::%s:%s\n' \
+        "${2:-$(id -un)}" "${GETENT_PASSWD_UID:-1000}" \
+        "${GETENT_PASSWD_UID:-1000}" "$HOME" "$GETENT_PASSWD_SHELL"
+    exit 0
+fi
+exec /usr/bin/getent "$@"

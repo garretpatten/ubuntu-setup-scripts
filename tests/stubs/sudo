@@ -18,6 +18,13 @@ while [[ $# -gt 0 ]]; do
     break
 done
 
+# Drop sudo's non-interactive flag before exec: the stub always "has"
+# credentials, so scripts can exercise their sudo -n fast path. The call
+# log above still records the -n the script asked for.
+if [[ "${1:-}" == "-n" ]]; then
+    shift
+fi
+
 args=("$@")
 rewritten=()
 

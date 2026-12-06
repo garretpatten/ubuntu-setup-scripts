@@ -17,9 +17,24 @@ run_tailscaled_service() {
         bash "$REAL_SCRIPTS_DIR/install/post-install/tailscaled-service.sh"
 }
 
+# A PATH without /usr/bin so the host's real tailscale binary cannot be
+# found by `command -v tailscale` inside the script.
+make_toolbox_path() {
+    local toolbox="$SANDBOX/toolbox"
+    mkdir -p "$toolbox"
+    local tool
+    for tool in bash sudo; do
+        ln -sf "$(command -v "$tool")" "$toolbox/$tool"
+    done
+    printf '%s' "$toolbox"
+}
+
 @test "tailscaled-service no-ops when tailscale is not on PATH" {
+    local toolbox
+    toolbox="$(make_toolbox_path)"
     mkdir -p "$SANDBOX/bin"
-    run_tailscaled_service
+    run env PATH="$toolbox" bash \
+        "$REAL_SCRIPTS_DIR/install/post-install/tailscaled-service.sh"
     assert_success
     refute_stub_call 'systemctl'
     refute_stub_call 'tailscale up'

@@ -31,6 +31,7 @@ validate_config_dotfiles_sync
 
 section 'System'
 validate_config_system_core
+validate_config_tty_palette
 validate_config_apt_cooldown
 validate_config_ufw
 

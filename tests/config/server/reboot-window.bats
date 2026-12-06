@@ -110,7 +110,10 @@ STUB
     make_systemctl_stub
     run bash "$REBOOT_SCRIPT"
     assert_success
-    run env PATH="$SANDBOX/bin:$TESTS_DIR/stubs:/usr/bin:/bin" bash "$GUARD"
+    # Sandbox the flag check: the host may genuinely have
+    # /run/reboot-required, and the guard must consult only the test file.
+    run env PATH="$SANDBOX/bin:$TESTS_DIR/stubs:/usr/bin:/bin" \
+        SERVER_REBOOT_REQUIRED_FILE="$SANDBOX/no-such-flag" bash "$GUARD"
     assert_success
     refute_stub_call '^systemctl reboot$'
 }

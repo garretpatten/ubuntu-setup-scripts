@@ -19,7 +19,12 @@ zsh_login_safe() {
     fi
     ensure_zshrc_login_safe
     if command -v timeout >/dev/null 2>&1; then
-        timeout 5 "$zsh_path" -ic 'exit 0' >/dev/null 2>&1
+        # --foreground keeps the probe in the terminal's foreground process
+        # group: without it, timeout creates a background group and interactive
+        # zsh's job-control tcsetpgrp raises SIGTTOU, stopping timeout itself
+        # so its timer never fires (the shell hangs forever on a real TTY).
+        # -k escalates to SIGKILL in case the probe ignores SIGTERM.
+        timeout --foreground -k 2 5 "$zsh_path" -ic 'exit 0' >/dev/null 2>&1
     else
         "$zsh_path" -fc 'exit 0' >/dev/null 2>&1
     fi
