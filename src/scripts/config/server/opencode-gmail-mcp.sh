@@ -32,29 +32,29 @@ tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 cat >"$tmp" <<'EOF'
 {
-  "$schema": "https://opencode.ai/config.json",
-  "mcp": {
-    "servers": {
-      "gmail": {
-        "type": "remote",
-        "url": "https://gmailmcp.googleapis.com/mcp/v1",
-        "oauth": {
-          "client_id": "{env:GOOGLE_OAUTH_CLIENT_ID}",
-          "client_secret": "{env:GOOGLE_OAUTH_CLIENT_SECRET}",
-          "scope": "https://www.googleapis.com/auth/gmail.modify offline_access",
-          "redirect_uri": "http://127.0.0.1:19876/callback",
-          "callback_port": 19876
+    "$schema": "https://opencode.ai/config.json",
+    "mcp": {
+        "servers": {
+            "gmail": {
+                "type": "remote",
+                "url": "https://gmailmcp.googleapis.com/mcp/v1",
+                "oauth": {
+                    "client_id": "{env:GOOGLE_OAUTH_CLIENT_ID}",
+                    "client_secret": "{env:GOOGLE_OAUTH_CLIENT_SECRET}",
+                    "scope": "https://www.googleapis.com/auth/gmail.modify offline_access",
+                    "redirect_uri": "http://127.0.0.1:19876/callback",
+                    "callback_port": 19876
+                }
+            }
         }
-      }
-    }
-  },
-  "permissions": [
-    { "action": "gmail_*", "resource": "*", "effect": "ask" },
-    { "action": "gmail_get_*", "resource": "*", "effect": "allow" },
-    { "action": "gmail_list_*", "resource": "*", "effect": "allow" },
-    { "action": "gmail_search_*", "resource": "*", "effect": "allow" },
-    { "action": "gmail_send_message", "resource": "*", "effect": "allow" }
-  ]
+    },
+    "permissions": [
+        { "action": "gmail_*", "resource": "*", "effect": "ask" },
+        { "action": "gmail_get_*", "resource": "*", "effect": "allow" },
+        { "action": "gmail_list_*", "resource": "*", "effect": "allow" },
+        { "action": "gmail_search_*", "resource": "*", "effect": "allow" },
+        { "action": "gmail_send_message", "resource": "*", "effect": "allow" }
+    ]
 }
 EOF
 
