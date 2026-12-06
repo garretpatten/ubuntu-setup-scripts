@@ -448,4 +448,21 @@ validate_server_extras() {
     else
         fail backup-cron-user 'crontab: USER assignment missing'
     fi
+    # OpenCode automations (dotfiles config/opencode/scripts/) depend on
+    # the machine-local gmail MCP server and a boot-persistent service.
+    check_path opencode-gmail-mcp-config /etc/opencode/opencode.jsonc
+    if grep -q 'gmailmcp.googleapis.com' /etc/opencode/opencode.jsonc 2>/dev/null; then
+        pass opencode-gmail-server 'gmail MCP server in /etc/opencode/opencode.jsonc'
+    else
+        fail opencode-gmail-server 'gmail server missing from /etc/opencode/opencode.jsonc'
+    fi
+    check_path opencode-service-unit "$HOME/.config/systemd/user/opencode.service"
+    if ! command -v systemctl >/dev/null 2>&1 ||
+        ! systemctl --user is-system-running >/dev/null 2>&1; then
+        pass opencode-service-enabled 'skipped: no user systemd session'
+    elif systemctl --user is-enabled opencode.service >/dev/null 2>&1; then
+        pass opencode-service-enabled 'opencode.service user unit enabled'
+    else
+        fail opencode-service-enabled 'systemctl --user enable --now opencode.service'
+    fi
 }

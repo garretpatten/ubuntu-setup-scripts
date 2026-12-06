@@ -194,6 +194,14 @@ mid-flight; the reboot lands the next night the window is clear.
 - Run containers with `restart: unless-stopped` so they self-resume after
   any reboot.
 
+The OpenCode background service and its five scheduled skill automations
+(Morning Brief, Cyber Security Morning Brief, Weekly Market Wrap, Sale
+Watch, GitHub Security Issues) are part of this rhythm too: the service
+runs under a systemd user unit provisioned by
+`config/server/opencode-service.sh`, and the automations are defined in
+the dotfiles repo — schedules and behavior are documented in
+[dotfiles `config/opencode/README.md`](https://github.com/garretpatten/dotfiles/tree/master/config/opencode).
+
 Weekly rhythm (Sundays): Watchtower updates containers at 03:15, the
 reboot window checks daily at 04:30, maintenance (`apt-get autoremove
 --purge -y`, `apt-get autoclean`, `docker system prune -f` — never
@@ -230,6 +238,43 @@ before this script existed converges without losing its schedule.
 `run-all` holds its own lock, and the 17:45–18:00 UTC Sunday slot sits
 outside the 03:00–05:00 reboot quiet block, so no extra `flock` wrapping
 is needed.
+
+### OpenCode service and scheduled automations
+
+The five scheduled skill automations (Morning Brief, Cyber Security
+Morning Brief, Weekly Market Wrap, Sale Watch, GitHub Security Issues)
+run from the OpenCode background service; their schedules, runner
+scripts, and completion guards are documented in
+[dotfiles `config/opencode/README.md`](https://github.com/garretpatten/dotfiles/tree/master/config/opencode).
+Two server-extras scripts keep that chain reprovisionable:
+
+- `config/server/opencode-service.sh` provisions an `opencode.service`
+  systemd **user unit** (`opencode serve --service`, `Restart=on-failure`)
+  and enables user lingering, so the service — and with it every
+  automation — comes back at boot without a login session; without it the
+  daily reboot window leaves the automations stopped until someone runs
+  `opencode service start` again. Google OAuth and GitHub credentials are
+  sourced from `~/.local_extras` and persisted into
+  `~/.config/opencode/service.json` via `opencode service set env`
+  (skipped when already present, because that command restarts the
+  service); the unit itself needs no environment plumbing. Afterwards
+  manage the service with `systemctl --user status|restart|stop opencode`
+  rather than `opencode service …`, so the unit stays authoritative.
+- `config/server/opencode-gmail-mcp.sh` writes the machine-local `gmail`
+  MCP server into `/etc/opencode/opencode.jsonc` — the system config
+  directory, which outranks the global config. An existing file is never
+  rewritten (a file without the gmail server is reported, not merged).
+  Two one-time steps remain manual and are documented in the dotfiles
+  `docs/opencode/README.md`: enabling the `gmailmcp.googleapis.com` API
+  in the Google Cloud project, and one `/mcps` sign-in for `gmail`.
+
+The automations themselves live in the OpenCode service database, outside
+any repository. After a rebuild, recreate them from the provisioned
+machine with the dotfiles repo's
+`config/opencode/scripts/provision-automations.sh` (idempotent: it
+creates missing entries, replaces same-named entries whose schedule or
+command drifted, and leaves everything else alone; it needs the service
+up).
 
 Watchtower never recreates an existing container: change
 `SERVER_WATCHTOWER_SCHEDULE`, `docker rm watchtower`, then re-provision.
