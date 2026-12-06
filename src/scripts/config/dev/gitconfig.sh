@@ -22,8 +22,13 @@ git config --global init.defaultBranch master
 # real key ID must be set here (or via `git config --global user.signingkey`)
 # after provisioning. commit.gpgsign is only enabled when a matching key
 # exists, otherwise signed commits would fail until the key is configured.
-git config --global user.signingkey PLACEHOLDER_SIGNING_KEY
-if echo test | gpg --batch --yes --clearsign -u "$(git config --global user.signingkey)" >/dev/null 2>&1; then
+# The placeholder is written only when no key is configured, so config
+# re-runs never clobber a per-machine key that already signs (validation
+# also expects a non-empty user.signingkey).
+if [[ -z "$(git config --global --get user.signingkey 2>/dev/null)" ]]; then
+    git config --global user.signingkey PLACEHOLDER_SIGNING_KEY
+fi
+if echo test | gpg --batch --yes --clearsign -u "$(git config --global --get user.signingkey)" >/dev/null 2>&1; then
     git config --global commit.gpgsign true
 else
     git config --global --unset-all commit.gpgsign || true
