@@ -1,0 +1,19 @@
+#!/bin/bash
+# Fake opencode CLI: log the invocation. `service set env KEY VALUE`
+# functionally updates the sandbox service.json (so callers can verify
+# persistence and idempotence); everything else succeeds without effect.
+source "$(dirname "$0")/_record"
+
+if [[ "${1:-}" == "service" && "${2:-}" == "set" && "${3:-}" == "env" ]]; then
+    key="$4"
+    val="$5"
+    file="${OPENCODE_STUB_SERVICE_JSON:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode/service.json}"
+    mkdir -p "$(dirname "$file")"
+    base="{}"
+    [[ -f "$file" ]] && base="$(cat "$file")"
+    jq --arg key "$key" --arg val "$val" \
+        '.env = ((.env // {}) + {($key): $val})' <<<"$base" >"$file.tmp" &&
+        mv "$file.tmp" "$file" ||
+        exit 1
+fi
+exit 0

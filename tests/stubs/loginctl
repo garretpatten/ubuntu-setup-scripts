@@ -1,0 +1,5 @@
+#!/bin/bash
+# Fake loginctl: log the invocation and always succeed, so scripts can
+# exercise their enable-linger path.
+source "$(dirname "$0")/_record"
+exit 0
