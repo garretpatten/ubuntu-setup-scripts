@@ -75,27 +75,28 @@ expected_palette_rows() {
     assert_stub_call '^systemctl daemon-reload$'
 }
 
-@test "tty-gruvbox-palette keeps enabling when the unit already exists" {
+@test "tty-gruvbox-palette re-run reinstalls both files and re-enables" {
     run bash "$PALETTE_SCRIPT"
     assert_success
-    local first_install_calls
-    first_install_calls="$(grep -c '^sudo install -m 644 ' "$STUB_CALL_LOG")"
-    if [[ "$first_install_calls" != 2 ]]; then
+    local install_calls
+    install_calls="$(grep -c '^sudo install -m 644 ' "$STUB_CALL_LOG")"
+    if [[ "$install_calls" != 2 ]]; then
         fail "expected exactly two file installs on the first run"
     fi
 
-    # The systemctl stub reports is-enabled success, so enable is not
-    # re-run; re-running must still succeed and re-apply the palette.
+    # The script rewrites both files and runs enable unconditionally on
+    # every run; re-running must converge, not skip.
     run bash "$PALETTE_SCRIPT"
     assert_success
-    first_install_calls="$(grep -c '^sudo install -m 644 ' "$STUB_CALL_LOG")"
-    if [[ "$first_install_calls" != 4 ]]; then
-        fail "re-run should reinstall both files (got $first_install_calls)"
+    install_calls="$(grep -c '^sudo install -m 644 ' "$STUB_CALL_LOG")"
+    if [[ "$install_calls" != 4 ]]; then
+        fail "re-run should reinstall both files (got $install_calls)"
     fi
 }
 
-@test "tty-gruvbox-palette enables the unit when it is disabled" {
-    export SYSTEMCTL_IS_ENABLED_FAIL=1
+@test "tty-gruvbox-palette enables the unit on every run" {
+    # enable is unconditional in the script; whether the unit stayed enabled
+    # is validated afterwards by validate_config_tty_palette.
     run bash "$PALETTE_SCRIPT"
     assert_success
     assert_stub_call '^systemctl enable console-gruvbox.service$'
