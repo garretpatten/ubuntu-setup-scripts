@@ -1,0 +1,35 @@
+#!/bin/bash
+# Fake crontab: state is kept in $CRONTAB_STUB_STATE (defaults to a file in
+# the sandboxed $HOME) so tests can assert what a script installed. Calls
+# are recorded in the shared stub log like the other stubs.
+echo "crontab $*" >>"${STUB_CALL_LOG:-/dev/null}"
+
+state="${CRONTAB_STUB_STATE:-${HOME}/.crontab-stub}"
+
+case "${1:-}" in
+-l)
+    if [[ -f "$state" ]]; then
+        cat "$state"
+        exit 0
+    fi
+    # Faithful to the real command: no crontab is an error, not empty output.
+    echo "no crontab for $(id -un)" >&2
+    exit 1
+    ;;
+-)
+    cat >"$state"
+    exit 0
+    ;;
+-r)
+    rm -f "$state"
+    exit 0
+    ;;
+*)
+    if [[ -f "$1" ]]; then
+        cp "$1" "$state"
+        exit 0
+    fi
+    echo "crontab stub: unsupported usage: $*" >&2
+    exit 1
+    ;;
+esac

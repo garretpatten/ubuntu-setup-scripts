@@ -140,42 +140,42 @@ install-dir logic) and the container jobs.
 
 ## Layout
 
-| Path                                                        | Role                                                                                          |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `src/scripts/lib/env.sh`                                    | `PROJECT_ROOT`, `TEMP_DIR`                                                                    |
-| `src/scripts/lib/run.sh`                                    | `run_script` helper (forwards extra args)                                                     |
-| `src/scripts/lib/gnome-session.sh`                          | Skip GNOME config when not on GNOME                                                           |
-| `src/scripts/lib/zsh-login.sh`                              | `.zshrc` pass-cli guard for provisioning                                                      |
-| `src/scripts/lib/dotfiles-install.sh`                       | `dotfiles_root`, clone ensure, tier linkers + hybrids                                         |
-| `src/scripts/lib/dotfiles-sync.sh`                          | Daily sync job: ff-only pull, pinned submodules, relink, Lazy restore                         |
-| `src/scripts/lib/projects.sh`                               | `run_clone_all` — clone garretpatten repos via system-scripts                                 |
-| `src/scripts/install/all.sh`                                | Full install orchestrator (`--cli`/`--server` for those tiers)                                |
-| `src/scripts/install/cli.sh`                                | Wrapper that runs `install/all.sh --cli`                                                      |
-| `src/scripts/install/server.sh`                             | Wrapper that runs `install/all.sh --server`                                                   |
-| `src/scripts/install/packages/*.packages`                   | Apt package lists (one per line)                                                              |
-| `src/scripts/install/packages/server.packages`              | Server tier packages (needrestart)                                                            |
-| `src/scripts/install/packages/third-party-cli.packages`     | Docker/NodeSource/Tailscale packages for CLI install                                          |
-| `src/scripts/install/packages/third-party-desktop.packages` | Brave/Bruno/Signal packages for full install                                                  |
-| `src/scripts/install/apps/pass-cli.sh`                      | Proton Pass CLI binary install                                                                |
-| `src/scripts/install/apps/proton-drive-cli.sh`              | Official Proton Drive CLI binary install                                                      |
-| `src/scripts/install/dev/projects.sh`                       | Clone all garretpatten repos into `~/Projects`                                                |
-| `src/scripts/lib/apt-packages.sh`                           | `install_apt_packages_from_file` helper                                                       |
-| `src/scripts/install/`                                      | `packages/`, `apps/`, `dev/`, `shell/`, `post-install/`                                       |
-| `src/scripts/config/<category>/`                            | Dotfiles/GNOME/system config + `all.sh`                                                       |
-| `src/scripts/server.sh`                                     | Ubuntu Server one-shot (preflight + server install + config + extras)                         |
-| `src/scripts/config/server/`                                | Home-server extras: tailscale0 UFW rule, guarded reboot window, maintenance timer, Watchtower |
-| `src/scripts/config/system/tty-gruvbox-palette.sh`          | TTY gruvbox palette: setvtrgb map + oneshot boot unit for bare Linux consoles                 |
-| `src/scripts/config/dotfiles-sync.sh`                       | Provision the daily sync launcher + systemd user timer (issue #108)                           |
-| `scripts/lib/validate-installs-sections.sh`                 | Shared install validation sections                                                            |
-| `scripts/lib/validate-config-sections.sh`                   | Shared config validation sections                                                             |
-| `scripts/validate-installs-cli.sh`                          | Validate CLI-only install outcomes                                                            |
-| `scripts/validate-server.sh`                                | Validate server tier outcomes (install + config + extras)                                     |
-| `scripts/validate-installs.sh`                              | Validate full install outcomes                                                                |
-| `scripts/validate-config-only.sh`                           | Validate config-only outcomes                                                                 |
-| `scripts/validate-config.sh`                                | Validate config after full install/master                                                     |
-| `scripts/install-bats.sh`                                   | Install bats-core 1.14.0 and helper libs into `.tools/`                                       |
-| `scripts/check-shellcheck.sh`                               | ShellCheck changed `*.sh`/`*.bash`/`*.zsh`/`*.bats`                                           |
-| `tests/`                                                    | bats unit tests (see Unit tests above)                                                        |
+| Path                                                        | Role                                                                                                                |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `src/scripts/lib/env.sh`                                    | `PROJECT_ROOT`, `TEMP_DIR`                                                                                          |
+| `src/scripts/lib/run.sh`                                    | `run_script` helper (forwards extra args)                                                                           |
+| `src/scripts/lib/gnome-session.sh`                          | Skip GNOME config when not on GNOME                                                                                 |
+| `src/scripts/lib/zsh-login.sh`                              | `.zshrc` pass-cli guard for provisioning                                                                            |
+| `src/scripts/lib/dotfiles-install.sh`                       | `dotfiles_root`, clone ensure, tier linkers + hybrids                                                               |
+| `src/scripts/lib/dotfiles-sync.sh`                          | Daily sync job: ff-only pull, pinned submodules, relink, Lazy restore                                               |
+| `src/scripts/lib/projects.sh`                               | `run_clone_all` — clone garretpatten repos via system-scripts                                                       |
+| `src/scripts/install/all.sh`                                | Full install orchestrator (`--cli`/`--server` for those tiers)                                                      |
+| `src/scripts/install/cli.sh`                                | Wrapper that runs `install/all.sh --cli`                                                                            |
+| `src/scripts/install/server.sh`                             | Wrapper that runs `install/all.sh --server`                                                                         |
+| `src/scripts/install/packages/*.packages`                   | Apt package lists (one per line)                                                                                    |
+| `src/scripts/install/packages/server.packages`              | Server tier packages (needrestart)                                                                                  |
+| `src/scripts/install/packages/third-party-cli.packages`     | Docker/NodeSource/Tailscale packages for CLI install                                                                |
+| `src/scripts/install/packages/third-party-desktop.packages` | Brave/Bruno/Signal packages for full install                                                                        |
+| `src/scripts/install/apps/pass-cli.sh`                      | Proton Pass CLI binary install                                                                                      |
+| `src/scripts/install/apps/proton-drive-cli.sh`              | Official Proton Drive CLI binary install                                                                            |
+| `src/scripts/install/dev/projects.sh`                       | Clone all garretpatten repos into `~/Projects`                                                                      |
+| `src/scripts/lib/apt-packages.sh`                           | `install_apt_packages_from_file` helper                                                                             |
+| `src/scripts/install/`                                      | `packages/`, `apps/`, `dev/`, `shell/`, `post-install/`                                                             |
+| `src/scripts/config/<category>/`                            | Dotfiles/GNOME/system config + `all.sh`                                                                             |
+| `src/scripts/server.sh`                                     | Ubuntu Server one-shot (preflight + server install + config + extras)                                               |
+| `src/scripts/config/server/`                                | Home-server extras: tailscale0 UFW rule, guarded reboot window, maintenance timer, Watchtower, backup-manager crons |
+| `src/scripts/config/system/tty-gruvbox-palette.sh`          | TTY gruvbox palette: setvtrgb map + oneshot boot unit for bare Linux consoles                                       |
+| `src/scripts/config/dotfiles-sync.sh`                       | Provision the daily sync launcher + systemd user timer (issue #108)                                                 |
+| `scripts/lib/validate-installs-sections.sh`                 | Shared install validation sections                                                                                  |
+| `scripts/lib/validate-config-sections.sh`                   | Shared config validation sections                                                                                   |
+| `scripts/validate-installs-cli.sh`                          | Validate CLI-only install outcomes                                                                                  |
+| `scripts/validate-server.sh`                                | Validate server tier outcomes (install + config + extras)                                                           |
+| `scripts/validate-installs.sh`                              | Validate full install outcomes                                                                                      |
+| `scripts/validate-config-only.sh`                           | Validate config-only outcomes                                                                                       |
+| `scripts/validate-config.sh`                                | Validate config after full install/master                                                                           |
+| `scripts/install-bats.sh`                                   | Install bats-core 1.14.0 and helper libs into `.tools/`                                                             |
+| `scripts/check-shellcheck.sh`                               | ShellCheck changed `*.sh`/`*.bash`/`*.zsh`/`*.bats`                                                                 |
+| `tests/`                                                    | bats unit tests (see Unit tests above)                                                                              |
 
 ## Commits
 
