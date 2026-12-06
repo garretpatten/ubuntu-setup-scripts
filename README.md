@@ -174,6 +174,8 @@ Defaults apply when the file is absent.
 | `SERVER_BUSY_LOCKS`           | _(empty)_      | flock paths that defer a reboot while held (checked live) |
 | `SERVER_WATCHTOWER_SCHEDULE`  | `0 15 3 * * 0` | weekly Watchtower run, Sun 03:15                          |
 | `SERVER_MAINTENANCE_CALENDAR` | `Sun 05:00`    | weekly apt/docker maintenance                             |
+| `BACKUP_CRON_UTC`             | `0 18 * * 0`   | weekly backup-manager run (13:00 US Eastern in winter)    |
+| `BACKUP_MOUNT_CRON_UTC`       | `45 17 * * 0`  | pre-backup T7 Shield mount check, 15 min earlier          |
 
 ### Reboots and scheduled jobs
 
@@ -193,9 +195,41 @@ mid-flight; the reboot lands the next night the window is clear.
   any reboot.
 
 Weekly rhythm (Sundays): Watchtower updates containers at 03:15, the
-reboot window checks daily at 04:30, and maintenance (`apt-get
-autoremove --purge -y`, `apt-get autoclean`, `docker system prune -f` —
-never `--volumes`) runs Sunday 05:00.
+reboot window checks daily at 04:30, maintenance (`apt-get autoremove
+--purge -y`, `apt-get autoclean`, `docker system prune -f` — never
+`--volumes`) runs Sunday 05:00, and backup-manager mounts its external
+drive at 17:45 UTC and runs at 18:00 UTC.
+
+### backup-manager cron jobs
+
+`config/server/backup-crons.sh` provisions the weekly backup-manager
+schedule as two crontab entries (cron strings bake in from
+`BACKUP_CRON_UTC` and `BACKUP_MOUNT_CRON_UTC` in `~/.server-extras`):
+
+| Cron (default) | Command                                                        | Purpose                                                               |
+| -------------- | -------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `45 17 * * 0`  | `~/.local/bin/ensure-t7-shield-mounted.sh`                     | mount the exfat drive labeled `T7 Shield` at `/media/$USER/T7 Shield` |
+| `0 18 * * 0`   | `cd ~/Projects/backup-manager && ./run-all.sh --upload-proton` | all enabled services, then upload export archives to Proton Drive     |
+
+The mount helper is idempotent: it no-ops when the drive is already
+mounted, fails loudly (logged to `~/.local/state/backup-mount.log`) when
+the labeled device is not attached, and mounts by filesystem label rather
+than by device path so device letters can shift between boots. Mounting
+headlessly relies on a scoped sudoers rule the script also installs
+(`/etc/sudoers.d/opencode-backup-mount`: passwordless `mkdir`, `mount`,
+and `umount` only). The rule is validated with `visudo` before install,
+an existing rule is never rewritten, and the step is best-effort so a
+headless re-run still converges the crontab; revoke the rule with
+`sudo rm /etc/sudoers.d/opencode-backup-mount`.
+
+The crontab also gets a `USER =` assignment: Debian cron only guarantees
+`LOGNAME`/`HOME`/`SHELL`, while backup-manager probes
+`/media/$USER/<label>` to discover the mounted drive. Entries are
+appended per-entry (never duplicated), so a server configured by hand
+before this script existed converges without losing its schedule.
+`run-all` holds its own lock, and the 17:45–18:00 UTC Sunday slot sits
+outside the 03:00–05:00 reboot quiet block, so no extra `flock` wrapping
+is needed.
 
 Watchtower never recreates an existing container: change
 `SERVER_WATCHTOWER_SCHEDULE`, `docker rm watchtower`, then re-provision.

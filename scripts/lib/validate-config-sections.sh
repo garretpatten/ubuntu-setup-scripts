@@ -432,4 +432,20 @@ validate_server_extras() {
     else
         fail watchtower-container 'docker container: watchtower'
     fi
+    check_path backup-mount-helper "$HOME/.local/bin/ensure-t7-shield-mounted.sh"
+    if crontab -l 2>/dev/null | grep -qF 'run-all.sh --upload-proton'; then
+        pass backup-cron 'weekly backup-manager crontab entry'
+    else
+        fail backup-cron 'crontab: run-all.sh --upload-proton entry missing'
+    fi
+    if crontab -l 2>/dev/null | grep -qF 'ensure-t7-shield-mounted.sh'; then
+        pass backup-mount-cron 'pre-backup T7 Shield mount crontab entry'
+    else
+        fail backup-mount-cron 'crontab: ensure-t7-shield-mounted.sh entry missing'
+    fi
+    if crontab -l 2>/dev/null | grep -Eq '^USER[[:space:]]*='; then
+        pass backup-cron-user 'crontab sets USER (backup-manager probes /media/$USER)'
+    else
+        fail backup-cron-user 'crontab: USER assignment missing'
+    fi
 }
