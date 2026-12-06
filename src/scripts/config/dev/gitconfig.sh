@@ -18,13 +18,23 @@ git config --global user.email "garret.patten@proton.me"
 git config --global user.name "Garret Patten"
 git config --global pull.rebase false
 git config --global init.defaultBranch master
-git config --global user.signingkey 64E5152761C10A3B
-git config --global commit.gpgsign true
+# Placeholder signing key: a fresh GPG key is created per machine, so the
+# real key ID must be set here (or via `git config --global user.signingkey`)
+# after provisioning. commit.gpgsign is only enabled when a matching key
+# exists, otherwise signed commits would fail until the key is configured.
+git config --global user.signingkey PLACEHOLDER_SIGNING_KEY
+if echo test | gpg --batch --yes --clearsign -u "$(git config --global user.signingkey)" >/dev/null 2>&1; then
+    git config --global commit.gpgsign true
+else
+    git config --global --unset-all commit.gpgsign || true
+fi
 
-git config --global credential.https://github.com.useHttpPath true
-# Reset the per-URL helper list, then add the gh CLI helper so it overrides
-# the libsecret helper for github.com only; the empty entry must stay first.
-git config --global --replace-all credential.https://github.com.helper ""
-git config --global --add credential.https://github.com.helper "!/usr/bin/gh auth git-credential"
-git config --global --replace-all credential.https://gist.github.com.helper ""
-git config --global --add credential.https://gist.github.com.helper "!/usr/bin/gh auth git-credential"
+# GitHub credentials: the global libsecret helper configured above also
+# serves github.com and gist.github.com, so one keyring credential covers
+# every repo. Remove any legacy gh CLI override (gh's `auth login` writes
+# a helper reset + useHttpPath that would bypass libsecret and leave
+# machines prompting for a password once gh logs out).
+git config --global --unset-all credential.https://github.com.helper || true
+git config --global --unset-all credential.https://github.com.useHttpPath || true
+git config --global --unset-all credential.https://gist.github.com.helper || true
+git config --global --unset-all credential.https://gist.github.com.useHttpPath || true
