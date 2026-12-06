@@ -150,21 +150,31 @@ validate_config_git() {
     else
         fail git-hooks-path 'git config --global core.hooksPath'
     fi
-    if [[ "$(git config --global --get commit.gpgsign 2>/dev/null)" == 'true' ]]; then
-        pass git-commit-signing 'commit.gpgsign true'
-    else
-        fail git-commit-signing 'git config --global commit.gpgsign true'
-    fi
-    if [[ "$(git config --global --get user.signingkey 2>/dev/null)" == '64E5152761C10A3B' ]]; then
+    # Signing config (config/dev/gitconfig.sh): a fresh machine gets a
+    # placeholder signing key and unsigned commits until the per-machine
+    # GPG key is created. The failure mode to catch is commit.gpgsign
+    # enabled without a working key — every commit would fail.
+    if [[ -n "$(git config --global --get user.signingkey 2>/dev/null)" ]]; then
         pass git-signingkey 'user.signingkey set'
     else
         fail git-signingkey 'git config --global user.signingkey'
     fi
+    if [[ "$(git config --global --get commit.gpgsign 2>/dev/null)" != 'true' ]]; then
+        pass git-commit-signing 'signing off until a working key is configured'
+    elif echo test |
+        gpg --batch --yes --clearsign -u "$(git config --global user.signingkey)" >/dev/null 2>&1; then
+        pass git-commit-signing 'commit.gpgsign true (signing key works)'
+    else
+        fail git-commit-signing 'commit.gpgsign true but the signing key cannot sign'
+    fi
+    # The gh CLI per-URL override must be gone: the global libsecret helper
+    # serves github.com/gist.github.com, so one keyring credential covers
+    # every repo (config/dev/gitconfig.sh).
     if git config --global --get-all credential.https://github.com.helper 2>/dev/null |
         grep -qxF '!/usr/bin/gh auth git-credential'; then
-        pass git-gh-helper 'gh auth git-credential for https://github.com'
+        fail git-gh-helper 'gh auth git-credential override still set for https://github.com'
     else
-        fail git-gh-helper 'git config credential.https://github.com.helper "!/usr/bin/gh auth git-credential"'
+        pass git-gh-helper 'libsecret serves https://github.com (no gh override)'
     fi
 }
 
