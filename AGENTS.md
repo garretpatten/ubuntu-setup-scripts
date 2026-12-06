@@ -164,6 +164,8 @@ install-dir logic) and the container jobs.
 | `src/scripts/config/<category>/`                            | Dotfiles/GNOME/system config + `all.sh`                                                                             |
 | `src/scripts/server.sh`                                     | Ubuntu Server one-shot (preflight + server install + config + extras)                                               |
 | `src/scripts/config/server/`                                | Home-server extras: tailscale0 UFW rule, guarded reboot window, maintenance timer, Watchtower, backup-manager crons |
+| `src/scripts/config/server/opencode-gmail-mcp.sh`           | Machine-local gmail MCP server in /etc/opencode/opencode.jsonc (scheduled email automations)                        |
+| `src/scripts/config/server/opencode-service.sh`             | Boot-persistent OpenCode background service: systemd user unit + linger, credential persistence                     |
 | `src/scripts/config/system/tty-gruvbox-palette.sh`          | TTY gruvbox palette: setvtrgb map + oneshot boot unit for bare Linux consoles                                       |
 | `src/scripts/config/dotfiles-sync.sh`                       | Provision the daily sync launcher + systemd user timer (issue #108)                                                 |
 | `scripts/lib/validate-installs-sections.sh`                 | Shared install validation sections                                                                                  |

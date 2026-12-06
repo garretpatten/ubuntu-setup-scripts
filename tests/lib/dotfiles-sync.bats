@@ -6,6 +6,11 @@
 setup() {
     load ../helpers/setup
     common_setup
+    # The parent shell may leak sync-policy variables (e.g. an exported
+    # DOTFILES_SYNC_NOTIFY=0 from ~/.local_extras) that would suppress the
+    # notification under test; the sandbox tests a fresh machine's
+    # defaults. The same applies to clone-location overrides.
+    unset DOTFILES_SYNC_NOTIFY DOTFILES_HOME DOTFILES_REPO
     # shellcheck source=../../src/scripts/lib/download.sh
     source "$REAL_SCRIPTS_DIR/lib/download.sh"
     # shellcheck source=../../src/scripts/lib/dotfiles-install.sh
