@@ -115,6 +115,20 @@ validate_config_home_files() {
     check_clone_path zshrc "$HOME/.zshrc"
     check_clone_path zshenv "$HOME/.zshenv"
     check_clone_path vimrc "$HOME/.vimrc"
+    # The account's login shell (config/shell/chsh-zsh.sh). Compare the
+    # passwd entry, not $SHELL: the variable holds the session's shell and
+    # stays stale until re-login. Skipped without zsh (config-only runs on
+    # images without the install tier).
+    local zsh_bin login_shell
+    zsh_bin="$(command -v zsh 2>/dev/null || true)"
+    login_shell="$(getent passwd "$(id -un)" | cut -d: -f7)"
+    if [[ -z "$zsh_bin" ]]; then
+        pass login-shell 'skipped: zsh not installed'
+    elif [[ "$login_shell" == "$zsh_bin" ]]; then
+        pass login-shell "login shell $login_shell"
+    else
+        fail login-shell "login shell is ${login_shell:-unset}; chsh -s $zsh_bin $(id -un)"
+    fi
 }
 
 # Daily pull-to-update sync for the dotfiles clone (issue #108). The

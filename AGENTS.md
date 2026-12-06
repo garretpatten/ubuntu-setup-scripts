@@ -106,8 +106,8 @@ shfmt -d <changed shell files> # .sh/.bash/.zsh + shebang'd extensionless; shfmt
 scripts under `src/scripts/install/` and `src/scripts/config/`. Install bats locally with
 `./scripts/install-bats.sh`, then run `npm run test:shell` or
 `bats --recursive tests/`. Tests sandbox `HOME` and stub apt, add-apt-repository,
-snap, sudo, systemctl, timeout, curl, wget, gpg, dpkg, and lsb_release; they must not
-use the network or real credentials.
+snap, sudo, systemctl, timeout, curl, wget, gpg, dpkg, lsb_release, and console
+tools (chsh, getent, setvtrgb); they must not use the network or real credentials.
 
 `scripts/check-shellcheck.sh` ShellChecks changed `*.sh` / `*.bash` / `*.zsh` /
 `*.bats` files vs `origin/master`. The `unit-tests` job also ShellChecks every
