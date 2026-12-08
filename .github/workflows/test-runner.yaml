@@ -133,7 +133,7 @@ jobs:
         run: |
           mirror='https://archive.ubuntu.com/ubuntu'
           if ! head -1 /etc/apt/apt-mirrors.txt | grep -qF "$mirror"; then
-            sed -i "1i $mirror" /etc/apt/apt-mirrors.txt
+            sudo sed -i "1i $mirror" /etc/apt/apt-mirrors.txt
           fi
 
       # Noble's apt tealdeer (1.6.x) still fetches from the removed tldr.sh URL;
@@ -192,7 +192,7 @@ jobs:
         run: |
           mirror='https://archive.ubuntu.com/ubuntu'
           if ! head -1 /etc/apt/apt-mirrors.txt | grep -qF "$mirror"; then
-            sed -i "1i $mirror" /etc/apt/apt-mirrors.txt
+            sudo sed -i "1i $mirror" /etc/apt/apt-mirrors.txt
           fi
 
       # Noble's apt tealdeer (1.6.x) still fetches from the removed tldr.sh URL;
@@ -253,7 +253,7 @@ jobs:
         run: |
           mirror='https://archive.ubuntu.com/ubuntu'
           if ! head -1 /etc/apt/apt-mirrors.txt | grep -qF "$mirror"; then
-            sed -i "1i $mirror" /etc/apt/apt-mirrors.txt
+            sudo sed -i "1i $mirror" /etc/apt/apt-mirrors.txt
           fi
 
       - name: Run configuration
@@ -303,7 +303,7 @@ jobs:
         run: |
           mirror='https://archive.ubuntu.com/ubuntu'
           if ! head -1 /etc/apt/apt-mirrors.txt | grep -qF "$mirror"; then
-            sed -i "1i $mirror" /etc/apt/apt-mirrors.txt
+            sudo sed -i "1i $mirror" /etc/apt/apt-mirrors.txt
           fi
 
       - name: Upgrade tealdeer for CI
@@ -360,7 +360,7 @@ jobs:
         run: |
           mirror='https://archive.ubuntu.com/ubuntu'
           if ! head -1 /etc/apt/apt-mirrors.txt | grep -qF "$mirror"; then
-            sed -i "1i $mirror" /etc/apt/apt-mirrors.txt
+            sudo sed -i "1i $mirror" /etc/apt/apt-mirrors.txt
           fi
 
       - name: Upgrade tealdeer for CI
