@@ -131,22 +131,29 @@ validate_config_home_files() {
     fi
 }
 
-# Daily pull-to-update sync for the dotfiles clone (issue #108). The
-# launcher and user units are provisioned files, checked unconditionally;
-# the enabled check needs a user systemd session and skips cleanly
-# headless, like the GNOME sections.
-validate_config_dotfiles_sync() {
-    section 'Dotfiles daily sync'
-    check_path dotfiles-sync-launcher "$HOME/.local/bin/dotfiles-sync"
-    check_path dotfiles-sync-service "$HOME/.config/systemd/user/dotfiles-sync.service"
-    check_path dotfiles-sync-timer "$HOME/.config/systemd/user/dotfiles-sync.timer"
+# Daily projects sync (issue #124, replacing the dotfiles-only timer from
+# issue #108). The launcher and user units are provisioned files, checked
+# unconditionally; the enabled check needs a user systemd session and skips
+# cleanly headless, like the GNOME sections. The dotfiles-only timer must
+# be gone: the rename retires its units and launcher on every machine.
+validate_config_projects_sync() {
+    section 'Projects daily sync'
+    check_path projects-sync-launcher "$HOME/.local/bin/projects-sync"
+    check_path projects-sync-service "$HOME/.config/systemd/user/projects-sync.service"
+    check_path projects-sync-timer "$HOME/.config/systemd/user/projects-sync.timer"
     if ! command -v systemctl >/dev/null 2>&1 ||
         ! systemctl --user is-system-running >/dev/null 2>&1; then
-        pass dotfiles-sync-timer-enabled 'skipped: no user systemd session'
-    elif systemctl --user is-enabled dotfiles-sync.timer >/dev/null 2>&1; then
-        pass dotfiles-sync-timer-enabled 'dotfiles-sync.timer enabled'
+        pass projects-sync-timer-enabled 'skipped: no user systemd session'
+    elif systemctl --user is-enabled projects-sync.timer >/dev/null 2>&1; then
+        pass projects-sync-timer-enabled 'projects-sync.timer enabled'
     else
-        fail dotfiles-sync-timer-enabled 'systemctl --user enable --now dotfiles-sync.timer'
+        fail projects-sync-timer-enabled 'systemctl --user enable --now projects-sync.timer'
+    fi
+    if [[ -e "$HOME/.local/bin/dotfiles-sync" ||
+        -e "$HOME/.config/systemd/user/dotfiles-sync.service" ]]; then
+        fail dotfiles-sync-retired 'dotfiles-sync launcher/units still present; delete them'
+    else
+        pass dotfiles-sync-retired 'dotfiles-sync launcher and units retired'
     fi
 }
 
@@ -426,6 +433,13 @@ validate_server_extras() {
         pass server-maintenance-timer-enabled 'server-maintenance.timer enabled'
     else
         fail server-maintenance-timer-enabled 'systemctl is-enabled server-maintenance.timer'
+    fi
+    check_path server-update-service /etc/systemd/system/server-update.service
+    check_path server-update-timer /etc/systemd/system/server-update.timer
+    if systemctl is-enabled server-update.timer >/dev/null 2>&1; then
+        pass server-update-timer-enabled 'server-update.timer enabled'
+    else
+        fail server-update-timer-enabled 'systemctl is-enabled server-update.timer'
     fi
     if sudo docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx watchtower; then
         pass watchtower-container 'docker container watchtower'

@@ -169,6 +169,7 @@ Defaults apply when the file is absent.
 
 | Variable                      | Default        | Used                                                      |
 | ----------------------------- | -------------- | --------------------------------------------------------- |
+| `SERVER_UPDATE_TIME`          | `00:30`        | daily full-upgrade timer (baked in at provisioning)       |
 | `SERVER_REBOOT_TIME`          | `04:30`        | daily reboot-window timer (baked in at provisioning)      |
 | `SERVER_PROTECTED_UNITS`      | _(empty)_      | units that defer a reboot while active (checked live)     |
 | `SERVER_BUSY_LOCKS`           | _(empty)_      | flock paths that defer a reboot while held (checked live) |
@@ -178,6 +179,17 @@ Defaults apply when the file is absent.
 | `BACKUP_MOUNT_CRON_UTC`       | `45 17 * * 0`  | pre-backup T7 Shield mount check, 15 min earlier          |
 
 ### Reboots and scheduled jobs
+
+`server-update.timer` upgrades the whole system daily at
+`SERVER_UPDATE_TIME` (default `00:30`): `apt-get update` plus a
+non-interactive `apt-get upgrade -y` covering every configured origin —
+unattended-upgrades only applies the security origins, so Ubuntu
+`-updates` bugfixes and third-party packages (Docker engine, Tailscale,
+Node) would otherwise never auto-update. `DPkg::Lock::Timeout` lets the
+midnight run share the dpkg lock with the randomized stock apt timers,
+which stay enabled as a security safety net. A kernel or libc upgrade sets
+`/run/reboot-required`, so the guarded reboot window picks it up the same
+night.
 
 `unattended-upgrades` never reboots on its own (`Automatic-Reboot` stays
 `false`). A daily `reboot-window` oneshot reboots only when
@@ -202,8 +214,11 @@ runs under a systemd user unit provisioned by
 the dotfiles repo — schedules and behavior are documented in
 [dotfiles `config/opencode/README.md`](https://github.com/garretpatten/dotfiles/tree/master/config/opencode).
 
-Weekly rhythm (Sundays): Watchtower updates containers at 03:15, the
-reboot window checks daily at 04:30, maintenance (`apt-get autoremove
+Daily rhythm: `server-update` upgrades the whole system at 00:30 (the
+projects sync pulls every `~/Projects` repo at 00:00, so the two jobs
+start a half hour apart) and the
+reboot window checks daily at 04:30. Weekly rhythm (Sundays): Watchtower
+updates containers at 03:15, maintenance (`apt-get autoremove
 --purge -y`, `apt-get autoclean`, `docker system prune -f` — never
 `--volumes`) runs Sunday 05:00, and backup-manager mounts its external
 drive at 17:45 UTC and runs at 18:00 UTC.
@@ -317,29 +332,42 @@ dock disabled; blur-my-shell installs from its GitHub release because apt does
 not carry it), and `~/.config/user-dirs.dirs` pins that keep Music/Public/Templates
 from regenerating. UFW defaults and rules (LocalSend, Docker DNS, ufw-docker)
 and the home directory layout round it out. The Ubuntu Server tier appends
-`config/server/` — the tailscale0 UFW rule, the guarded reboot window, weekly
-maintenance, and Watchtower — see
+`config/server/` — the tailscale0 UFW rule, the daily full-upgrade timer,
+the guarded reboot window, weekly maintenance, and Watchtower — see
 [Ubuntu Server (home server)](#ubuntu-server-home-server).
 
-### Daily dotfiles sync
+### Daily projects sync
 
-Machines converge by pulling the clone, never by re-provisioning:
-`config/dotfiles-sync.sh` provisions a systemd user timer
-(`~/.config/systemd/user/dotfiles-sync.{service,timer}`, `OnCalendar=daily`
+Machines converge by pulling, never by re-provisioning:
+`config/projects-sync.sh` provisions a systemd user timer
+(`~/.config/systemd/user/projects-sync.{service,timer}`, `OnCalendar=daily`
 with `Persistent=true` so missed runs catch up on boot) that runs
-`~/.local/bin/dotfiles-sync` — a thin launcher that sources this repository's
-`lib/dotfiles-sync.sh`, so job fixes flow with the repo. The job fast-forward-only
-pulls `~/Projects/dotfiles`, updates pinned submodules (never `--remote`),
-re-runs the `config/dotfiles.sh` relink pass (newly added apps, the
-opencode/ghostty hybrids, manifest entries), and restores Neovim plugins from
-the repo's `lazy-lock.json` (`nvim --headless "+Lazy! restore" +qa`). If the
-clone is dirty, has local commits, or cannot fast-forward, the run is skipped
-with an unobtrusive notification — never stash, never reset, never force — and
-retries the next day; every handled outcome exits 0 and logs to
-`${XDG_STATE_HOME:-~/.local/state}/dotfiles-sync.log`. Set
-`DOTFILES_SYNC_NOTIFY=0` in `~/.local_extras` on machines that should stay
-silent. The sync is owned by this repository per OS: the macOS sibling repos
-ship the same job as a launchd LaunchAgent.
+`~/.local/bin/projects-sync` — a thin launcher that sources this repository's
+`lib/`, so job fixes flow with the repo. The job syncs **every** repo in
+`~/Projects` through system-scripts' `git-scripts/sync-all.sh` (invoked
+directly — the exact script `npm run git:sync-all` wraps — so the systemd
+user unit needs no nvm/npm on PATH; the directory is passed explicitly so
+the timer can never block on sync-all's interactive prompt), which ensures
+the system-scripts checkout on demand and fetches, pulls, and returns clean
+repos to their default branch. Dirty repos and repos without `origin` are
+skipped.
+
+Then the dotfiles convergence job (`lib/dotfiles-sync.sh`) runs for what
+sync-all does not do: pinned submodule updates (never `--remote`), the
+`config/dotfiles.sh` relink pass (newly added apps, the opencode/ghostty
+hybrids, manifest entries), and Neovim plugin restore from the repo's
+`lazy-lock.json` (`nvim --headless "+Lazy! restore" +qa`). Its strict
+ff-only pull keeps guarding the dotfiles clone: if it is dirty, has local
+commits, or cannot fast-forward, the convergence is skipped with an
+unobtrusive notification — never stash, never reset, never force — and
+retries the next day. Any repo sync-all cannot update is logged and
+notified but never blocks the rest; every handled outcome exits 0 so the
+timer stays quiet. Logs go to
+`${XDG_STATE_HOME:-~/.local/state}/projects-sync.log` (dotfiles-specific
+lines to `dotfiles-sync.log`). Set `PROJECTS_SYNC_NOTIFY=0` in
+`~/.local_extras` on machines that should stay silent. The sync is owned
+by this repository per OS: the macOS sibling repos ship the same job as a
+launchd LaunchAgent.
 
 ## Testing
 
