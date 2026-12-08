@@ -125,6 +125,17 @@ jobs:
           find src/scripts -name '*.sh' -exec chmod +x {} +
           find scripts -name '*.sh' -exec chmod +x {} +
 
+      # Regional EC2 mirrors intermittently crawl at tens of kB/s, turning a
+      # 5-minute apt phase into 40+; the CDN archive serves the same pools
+      # fast. Prepend it so apt's mirror method prefers it and keep the
+      # regional mirrors as fallbacks.
+      - name: Prefer the CDN apt mirror
+        run: |
+          mirror='https://archive.ubuntu.com/ubuntu'
+          if ! head -1 /etc/apt/apt-mirrors.txt | grep -qF "$mirror"; then
+            sed -i "1i $mirror" /etc/apt/apt-mirrors.txt
+          fi
+
       # Noble's apt tealdeer (1.6.x) still fetches from the removed tldr.sh URL;
       # 1.8+ uses GitHub releases.
       - name: Upgrade tealdeer for CI
@@ -172,6 +183,17 @@ jobs:
         run: |
           find src/scripts -name '*.sh' -exec chmod +x {} +
           find scripts -name '*.sh' -exec chmod +x {} +
+
+      # Regional EC2 mirrors intermittently crawl at tens of kB/s, turning a
+      # 5-minute apt phase into 40+; the CDN archive serves the same pools
+      # fast. Prepend it so apt's mirror method prefers it and keep the
+      # regional mirrors as fallbacks.
+      - name: Prefer the CDN apt mirror
+        run: |
+          mirror='https://archive.ubuntu.com/ubuntu'
+          if ! head -1 /etc/apt/apt-mirrors.txt | grep -qF "$mirror"; then
+            sed -i "1i $mirror" /etc/apt/apt-mirrors.txt
+          fi
 
       # Noble's apt tealdeer (1.6.x) still fetches from the removed tldr.sh URL;
       # 1.8+ uses GitHub releases.
@@ -223,6 +245,17 @@ jobs:
           find src/scripts -name '*.sh' -exec chmod +x {} +
           find scripts -name '*.sh' -exec chmod +x {} +
 
+      # Regional EC2 mirrors intermittently crawl at tens of kB/s, turning a
+      # 5-minute apt phase into 40+; the CDN archive serves the same pools
+      # fast. Prepend it so apt's mirror method prefers it and keep the
+      # regional mirrors as fallbacks.
+      - name: Prefer the CDN apt mirror
+        run: |
+          mirror='https://archive.ubuntu.com/ubuntu'
+          if ! head -1 /etc/apt/apt-mirrors.txt | grep -qF "$mirror"; then
+            sed -i "1i $mirror" /etc/apt/apt-mirrors.txt
+          fi
+
       - name: Run configuration
         run: |
           cd src/scripts
@@ -261,6 +294,17 @@ jobs:
         run: |
           find src/scripts -name '*.sh' -exec chmod +x {} +
           find scripts -name '*.sh' -exec chmod +x {} +
+
+      # Regional EC2 mirrors intermittently crawl at tens of kB/s, turning a
+      # 5-minute apt phase into 40+; the CDN archive serves the same pools
+      # fast. Prepend it so apt's mirror method prefers it and keep the
+      # regional mirrors as fallbacks.
+      - name: Prefer the CDN apt mirror
+        run: |
+          mirror='https://archive.ubuntu.com/ubuntu'
+          if ! head -1 /etc/apt/apt-mirrors.txt | grep -qF "$mirror"; then
+            sed -i "1i $mirror" /etc/apt/apt-mirrors.txt
+          fi
 
       - name: Upgrade tealdeer for CI
         run: |
@@ -307,6 +351,17 @@ jobs:
         run: |
           find src/scripts -name '*.sh' -exec chmod +x {} +
           find scripts -name '*.sh' -exec chmod +x {} +
+
+      # Regional EC2 mirrors intermittently crawl at tens of kB/s, turning a
+      # 5-minute apt phase into 40+; the CDN archive serves the same pools
+      # fast. Prepend it so apt's mirror method prefers it and keep the
+      # regional mirrors as fallbacks.
+      - name: Prefer the CDN apt mirror
+        run: |
+          mirror='https://archive.ubuntu.com/ubuntu'
+          if ! head -1 /etc/apt/apt-mirrors.txt | grep -qF "$mirror"; then
+            sed -i "1i $mirror" /etc/apt/apt-mirrors.txt
+          fi
 
       - name: Upgrade tealdeer for CI
         run: |
