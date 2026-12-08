@@ -138,7 +138,7 @@ manually, so no local server checkout is provisioned.
 
 ### Preflight & post-install
 
-- apt update/upgrade, essentials, universe, timezone (Los Angeles)
+- apt update/upgrade, essentials, universe, timezone (America/New_York)
 - Docker and Tailscale (`tailscaled`) services enabled; UFW rules in `config/security/` (LocalSend, Docker DNS, ufw-docker)
 
 ## Ubuntu Server (home server)
@@ -167,16 +167,22 @@ Optional user config, never committed (pairs with `~/.local_extras`);
 sourced by the provisioning scripts and by the runtime reboot guard.
 Defaults apply when the file is absent.
 
-| Variable                      | Default        | Used                                                      |
-| ----------------------------- | -------------- | --------------------------------------------------------- |
-| `SERVER_UPDATE_TIME`          | `00:30`        | daily full-upgrade timer (baked in at provisioning)       |
-| `SERVER_REBOOT_TIME`          | `04:30`        | daily reboot-window timer (baked in at provisioning)      |
-| `SERVER_PROTECTED_UNITS`      | _(empty)_      | units that defer a reboot while active (checked live)     |
-| `SERVER_BUSY_LOCKS`           | _(empty)_      | flock paths that defer a reboot while held (checked live) |
-| `SERVER_WATCHTOWER_SCHEDULE`  | `0 15 3 * * 0` | weekly Watchtower run, Sun 03:15                          |
-| `SERVER_MAINTENANCE_CALENDAR` | `Sun 05:00`    | weekly apt/docker maintenance                             |
-| `BACKUP_CRON_UTC`             | `0 18 * * 0`   | weekly backup-manager run (13:00 US Eastern in winter)    |
-| `BACKUP_MOUNT_CRON_UTC`       | `45 17 * * 0`  | pre-backup T7 Shield mount check, 15 min earlier          |
+All server timer and cron schedules in this section and below are in
+**UTC**, even though the server itself runs on Eastern time: 18:00 UTC is
+1:00 PM ET in winter (EST) and 2:00 PM ET during daylight saving time
+(EDT). The OpenCode scheduled automations are the exception; they use
+Eastern time.
+
+| Variable                      | Default        | Used                                                             |
+| ----------------------------- | -------------- | ---------------------------------------------------------------- |
+| `SERVER_UPDATE_TIME`          | `00:30`        | daily full-upgrade timer (baked in at provisioning)              |
+| `SERVER_REBOOT_TIME`          | `04:30`        | daily reboot-window timer (baked in at provisioning)             |
+| `SERVER_PROTECTED_UNITS`      | _(empty)_      | units that defer a reboot while active (checked live)            |
+| `SERVER_BUSY_LOCKS`           | _(empty)_      | flock paths that defer a reboot while held (checked live)        |
+| `SERVER_WATCHTOWER_SCHEDULE`  | `0 15 3 * * 0` | weekly Watchtower run, Sun 03:15                                 |
+| `SERVER_MAINTENANCE_CALENDAR` | `Sun 05:00`    | weekly apt/docker maintenance                                    |
+| `BACKUP_CRON_UTC`             | `0 18 * * 0`   | weekly backup-manager run, Sun 18:00 UTC                         |
+| `BACKUP_MOUNT_CRON_UTC`       | `45 17 * * 0`  | pre-backup T7 Shield mount check, Sun 17:45 UTC (15 min earlier) |
 
 ### Reboots and scheduled jobs
 
@@ -206,9 +212,10 @@ mid-flight; the reboot lands the next night the window is clear.
 - Run containers with `restart: unless-stopped` so they self-resume after
   any reboot.
 
-The OpenCode background service and its five scheduled skill automations
-(Morning Brief, Cyber Security Morning Brief, Weekly Market Wrap, Sale
-Watch, GitHub Security Issues) are part of this rhythm too: the service
+The OpenCode background service and its eight scheduled skill automations
+(Sale Watch scan, GitHub Security Issues review, Cyber Security Morning Brief,
+Weekly Market Wrap, Morning Brief, GitHub Standards Audit, Automation Health,
+and Week Ahead Preview) are part of this rhythm too: the service
 runs under a systemd user unit provisioned by
 `config/server/opencode-service.sh`, and the automations are defined in
 the dotfiles repo — schedules and behavior are documented in
@@ -221,13 +228,16 @@ reboot window checks daily at 04:30. Weekly rhythm (Sundays): Watchtower
 updates containers at 03:15, maintenance (`apt-get autoremove
 --purge -y`, `apt-get autoclean`, `docker system prune -f` — never
 `--volumes`) runs Sunday 05:00, and backup-manager mounts its external
-drive at 17:45 UTC and runs at 18:00 UTC.
+drive at 17:45 UTC and runs at 18:00 UTC (12:45 and 1:00 PM ET in
+winter, 1:45 and 2:00 PM ET during daylight saving time).
 
 ### backup-manager cron jobs
 
 `config/server/backup-crons.sh` provisions the weekly backup-manager
 schedule as two crontab entries (cron strings bake in from
-`BACKUP_CRON_UTC` and `BACKUP_MOUNT_CRON_UTC` in `~/.server-extras`):
+`BACKUP_CRON_UTC` and `BACKUP_MOUNT_CRON_UTC` in `~/.server-extras`).
+Both entries are UTC: 17:45 and 18:00 UTC on Sunday are 12:45 and
+1:00 PM ET in winter, 1:45 and 2:00 PM ET during daylight saving time.
 
 | Cron (default) | Command                                                        | Purpose                                                               |
 | -------------- | -------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -256,10 +266,11 @@ is needed.
 
 ### OpenCode service and scheduled automations
 
-The five scheduled skill automations (Morning Brief, Cyber Security
-Morning Brief, Weekly Market Wrap, Sale Watch, GitHub Security Issues)
-run from the OpenCode background service; their schedules, runner
-scripts, and completion guards are documented in
+The eight scheduled skill automations (Sale Watch scan, GitHub Security Issues
+review, Cyber Security Morning Brief, Weekly Market Wrap, Morning Brief,
+GitHub Standards Audit, Automation Health, and Week Ahead Preview) run from
+the OpenCode background service on Eastern time (America/New_York);
+their schedules, runner scripts, and completion guards are documented in
 [dotfiles `config/opencode/README.md`](https://github.com/garretpatten/dotfiles/tree/master/config/opencode).
 Two server-extras scripts keep that chain reprovisionable:
 
