@@ -5,6 +5,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$DIR/../../lib/run.sh"
 
 run_script "$DIR/ufw-tailscale.sh"
+run_script "$DIR/update-timer.sh"
 run_script "$DIR/reboot-window.sh"
 run_script "$DIR/maintenance-timer.sh"
 run_script "$DIR/watchtower.sh"

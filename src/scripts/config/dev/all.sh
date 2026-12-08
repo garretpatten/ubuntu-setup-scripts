@@ -7,5 +7,5 @@ source "$DIR/../../lib/env.sh"
 source "$DIR/../../lib/run.sh"
 
 run_script "$DIR/../dotfiles.sh"
-run_script "$DIR/../dotfiles-sync.sh"
+run_script "$DIR/../projects-sync.sh"
 run_script "$DIR/gitconfig.sh"
