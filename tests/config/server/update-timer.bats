@@ -35,7 +35,7 @@ teardown() {
     assert_success
     run grep -F ' upgrade -y' "$SERVICE"
     assert_success
-    run grep -F 'OnCalendar=*-*-* 00:00:00' "$TIMER"
+    run grep -F 'OnCalendar=*-*-* 00:30:00' "$TIMER"
     assert_success
     run grep -F 'Persistent=true' "$TIMER"
     assert_success
@@ -44,19 +44,19 @@ teardown() {
 }
 
 @test "update-timer bakes SERVER_UPDATE_TIME from the extras file" {
-    printf 'SERVER_UPDATE_TIME="00:30"\n' >"$EXTRAS"
+    printf 'SERVER_UPDATE_TIME="01:15"\n' >"$EXTRAS"
     run bash "$UPDATE_SCRIPT"
     assert_success
-    run grep -F 'OnCalendar=*-*-* 00:30:00' "$TIMER"
+    run grep -F 'OnCalendar=*-*-* 01:15:00' "$TIMER"
     assert_success
 }
 
-@test "update-timer falls back to 00:00 on an invalid SERVER_UPDATE_TIME" {
+@test "update-timer falls back to 00:30 on an invalid SERVER_UPDATE_TIME" {
     export SERVER_UPDATE_TIME="25:99"
     run bash "$UPDATE_SCRIPT"
     assert_success
     assert_output --partial 'WARN: invalid SERVER_UPDATE_TIME'
-    run grep -F 'OnCalendar=*-*-* 00:00:00' "$TIMER"
+    run grep -F 'OnCalendar=*-*-* 00:30:00' "$TIMER"
     assert_success
 }
 

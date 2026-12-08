@@ -169,7 +169,7 @@ Defaults apply when the file is absent.
 
 | Variable                      | Default        | Used                                                      |
 | ----------------------------- | -------------- | --------------------------------------------------------- |
-| `SERVER_UPDATE_TIME`          | `00:00`        | daily full-upgrade timer (baked in at provisioning)       |
+| `SERVER_UPDATE_TIME`          | `00:30`        | daily full-upgrade timer (baked in at provisioning)       |
 | `SERVER_REBOOT_TIME`          | `04:30`        | daily reboot-window timer (baked in at provisioning)      |
 | `SERVER_PROTECTED_UNITS`      | _(empty)_      | units that defer a reboot while active (checked live)     |
 | `SERVER_BUSY_LOCKS`           | _(empty)_      | flock paths that defer a reboot while held (checked live) |
@@ -181,7 +181,7 @@ Defaults apply when the file is absent.
 ### Reboots and scheduled jobs
 
 `server-update.timer` upgrades the whole system daily at
-`SERVER_UPDATE_TIME` (default `00:00`): `apt-get update` plus a
+`SERVER_UPDATE_TIME` (default `00:30`): `apt-get update` plus a
 non-interactive `apt-get upgrade -y` covering every configured origin —
 unattended-upgrades only applies the security origins, so Ubuntu
 `-updates` bugfixes and third-party packages (Docker engine, Tailscale,
@@ -214,7 +214,9 @@ runs under a systemd user unit provisioned by
 the dotfiles repo — schedules and behavior are documented in
 [dotfiles `config/opencode/README.md`](https://github.com/garretpatten/dotfiles/tree/master/config/opencode).
 
-Daily rhythm: `server-update` upgrades the whole system at 00:00 and the
+Daily rhythm: `server-update` upgrades the whole system at 00:30 (the
+projects sync pulls every `~/Projects` repo at 00:00, so the two jobs
+start a half hour apart) and the
 reboot window checks daily at 04:30. Weekly rhythm (Sundays): Watchtower
 updates containers at 03:15, maintenance (`apt-get autoremove
 --purge -y`, `apt-get autoclean`, `docker system prune -f` — never

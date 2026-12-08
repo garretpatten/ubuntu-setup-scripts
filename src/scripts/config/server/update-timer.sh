@@ -14,7 +14,7 @@
 
 command -v systemctl >/dev/null 2>&1 || exit 0
 
-SERVER_UPDATE_TIME="${SERVER_UPDATE_TIME:-00:00}"
+SERVER_UPDATE_TIME="${SERVER_UPDATE_TIME:-00:30}"
 server_extras="$HOME/.server-extras"
 if [[ -f "$server_extras" ]]; then
     # shellcheck source=/dev/null
@@ -22,8 +22,8 @@ if [[ -f "$server_extras" ]]; then
 fi
 
 if [[ ! "$SERVER_UPDATE_TIME" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; then
-    echo "WARN: invalid SERVER_UPDATE_TIME '$SERVER_UPDATE_TIME'; using 00:00" >&2
-    SERVER_UPDATE_TIME="00:00"
+    echo "WARN: invalid SERVER_UPDATE_TIME '$SERVER_UPDATE_TIME'; using 00:30" >&2
+    SERVER_UPDATE_TIME="00:30"
 fi
 
 service="/etc/systemd/system/server-update.service"
