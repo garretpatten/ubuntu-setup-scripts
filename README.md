@@ -173,16 +173,18 @@ All server timer and cron schedules in this section and below are in
 (EDT). The OpenCode scheduled automations are the exception; they use
 Eastern time.
 
-| Variable                      | Default        | Used                                                             |
-| ----------------------------- | -------------- | ---------------------------------------------------------------- |
-| `SERVER_UPDATE_TIME`          | `00:30`        | daily full-upgrade timer (baked in at provisioning)              |
-| `SERVER_REBOOT_TIME`          | `04:30`        | daily reboot-window timer (baked in at provisioning)             |
-| `SERVER_PROTECTED_UNITS`      | _(empty)_      | units that defer a reboot while active (checked live)            |
-| `SERVER_BUSY_LOCKS`           | _(empty)_      | flock paths that defer a reboot while held (checked live)        |
-| `SERVER_WATCHTOWER_SCHEDULE`  | `0 15 3 * * 0` | weekly Watchtower run, Sun 03:15                                 |
-| `SERVER_MAINTENANCE_CALENDAR` | `Sun 05:00`    | weekly apt/docker maintenance                                    |
-| `BACKUP_CRON_UTC`             | `0 18 * * 0`   | weekly backup-manager run, Sun 18:00 UTC                         |
-| `BACKUP_MOUNT_CRON_UTC`       | `45 17 * * 0`  | pre-backup T7 Shield mount check, Sun 17:45 UTC (15 min earlier) |
+| Variable                      | Default           | Used                                                              |
+| ----------------------------- | ----------------- | ----------------------------------------------------------------- |
+| `SERVER_UPDATE_TIME`          | `00:30`           | daily full-upgrade timer (baked in at provisioning)               |
+| `SERVER_REBOOT_TIME`          | `04:30`           | daily reboot-window timer (baked in at provisioning)              |
+| `SERVER_PROTECTED_UNITS`      | _(empty)_         | units that defer a reboot while active (checked live)             |
+| `SERVER_BUSY_LOCKS`           | _(empty)_         | flock paths that defer a reboot while held (checked live)         |
+| `SERVER_WATCHTOWER_SCHEDULE`  | `0 15 3 * * 0`    | weekly Watchtower run, Sun 03:15                                  |
+| `SERVER_MAINTENANCE_CALENDAR` | `Sun 05:00`       | weekly apt/docker maintenance                                     |
+| `BACKUP_CRON_UTC`             | `0 18 * * 0`      | weekly backup-manager run, Sun 18:00 UTC                          |
+| `BACKUP_MOUNT_CRON_UTC`       | `45 17 * * 0`     | pre-backup T7 Shield mount check, Sun 17:45 UTC (15 min earlier)  |
+| `FILES_SYNC_CALENDAR`         | `Sun 11:00`       | weekly Files Sync timer, Sun 11:00 UTC (baked in at provisioning) |
+| `FILES_SYNC_FOLDERS`          | `Books Documents` | Proton Drive folders the Files Sync copies (checked live)         |
 
 ### Reboots and scheduled jobs
 
@@ -227,9 +229,11 @@ start a half hour apart) and the
 reboot window checks daily at 04:30. Weekly rhythm (Sundays): Watchtower
 updates containers at 03:15, maintenance (`apt-get autoremove
 --purge -y`, `apt-get autoclean`, `docker system prune -f` — never
-`--volumes`) runs Sunday 05:00, and backup-manager mounts its external
-drive at 17:45 UTC and runs at 18:00 UTC (12:45 and 1:00 PM ET in
-winter, 1:45 and 2:00 PM ET during daylight saving time).
+`--volumes`) runs Sunday 05:00, the Files Sync pulls new Proton Drive
+content down to the T7 Shield at 11:00 UTC (6:00 AM ET), and
+backup-manager mounts its external drive at 17:45 UTC and runs at
+18:00 UTC (12:45 and 1:00 PM ET in winter, 1:45 and 2:00 PM ET during
+daylight saving time).
 
 ### backup-manager cron jobs
 
@@ -263,6 +267,49 @@ before this script existed converges without losing its schedule.
 `run-all` holds its own lock, and the 17:45–18:00 UTC Sunday slot sits
 outside the 03:00–05:00 reboot quiet block, so no extra `flock` wrapping
 is needed.
+
+### Files Sync (Proton Drive → T7 Shield SSD)
+
+`config/server/files-sync.sh` provisions a systemd **user** timer
+(`~/.config/systemd/user/files-sync.{service,timer}`, default
+`OnCalendar=Sun 11:00` UTC = 6:00 AM ET with `Persistent=true`) that runs
+`~/.local/bin/files-sync` — a thin launcher that sources this repo's
+`lib/files-sync.sh`, so job fixes flow with the repo, and re-reads
+`~/.server-extras` on every run. The slot finishes hours before the
+Sunday Automation Health all-clear (11:00 AM ET) and never overlaps the
+12:45 PM ET mount check / 1:00 PM ET backup on the same drive.
+
+The job is deterministic bash + jq around the official `proton-drive`
+CLI — the same headless sign-in backup-manager uses
+(`PROTON_DRIVE_CREDENTIALS_STORE=unsafe_file`), so one sign-in serves
+both. It walks `FILES_SYNC_FOLDERS` (default `Books Documents`) under
+`/my-files` recursively, builds a manifest of paths and plaintext
+sizes, and compares it to `Garret/<Folder>/` on the T7 Shield by path
+and size only — exFAT keeps two-second timestamps, so modification
+times are useless. Missing files download in chunks of 32 remote paths
+per CLI call into a staging dir **on the SSD** and rename into place
+only after the size verifies, so a half-finished download is never
+mistaken for a good copy and a large backlog never touches the system
+disk.
+
+Copy-only, never deletes or overwrites: a file removed from Proton
+Drive by mistake survives on the SSD, and a size conflict downloads the
+Proton version beside the SSD copy with a dated suffix (`name
+(YYYY-MM-DD).ext`) instead of clobbering it — once, not weekly, while
+the conflict keeps counting until one side is resolved by hand. A
+pre-download free-space check keeps a backlog from filling the drive.
+One failed chunk never blocks the rest, like backup-manager's upload
+step. `~/.local/bin/files-sync --dry-run` lists what would copy
+without writing state.
+
+State: `~/.local/state/files-sync/` — `last-run.json` (outcome
+`ok`/`partial`/`failed`/`skipped`, reason code, counts, bytes copied,
+`lastSuccessAt`), `manifest.tsv` (this run's listing, for manual triage),
+`run.log`, and the `lock` (an in-flight run makes a second fire exit
+`skipped`). The Automation Health watchdog in the dotfiles repo reads
+`last-run.json`: a failed run is critical, partial/skipped or any
+conflict warns, the last success older than 8 days warns and 15 days is
+critical, and the timer is watched like the others.
 
 ### OpenCode service and scheduled automations
 
@@ -344,7 +391,8 @@ not carry it), and `~/.config/user-dirs.dirs` pins that keep Music/Public/Templa
 from regenerating. UFW defaults and rules (LocalSend, Docker DNS, ufw-docker)
 and the home directory layout round it out. The Ubuntu Server tier appends
 `config/server/` — the tailscale0 UFW rule, the daily full-upgrade timer,
-the guarded reboot window, weekly maintenance, and Watchtower — see
+the guarded reboot window, weekly maintenance, Watchtower, the
+backup-manager crons, and the weekly Files Sync timer — see
 [Ubuntu Server (home server)](#ubuntu-server-home-server).
 
 ### Daily projects sync
