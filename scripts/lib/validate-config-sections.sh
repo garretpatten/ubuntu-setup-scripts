@@ -443,6 +443,20 @@ validate_server_extras() {
     else
         fail backup-cron-user 'crontab: USER assignment missing'
     fi
+    # Weekly Files Sync (Proton Drive folders to the T7 Shield SSD):
+    # launcher and user units are provisioned files; the enabled check
+    # needs a user systemd session and skips cleanly headless.
+    check_path files-sync-launcher "$HOME/.local/bin/files-sync"
+    check_path files-sync-service "$HOME/.config/systemd/user/files-sync.service"
+    check_path files-sync-timer "$HOME/.config/systemd/user/files-sync.timer"
+    if ! command -v systemctl >/dev/null 2>&1 ||
+        ! systemctl --user is-system-running >/dev/null 2>&1; then
+        pass files-sync-timer-enabled 'skipped: no user systemd session'
+    elif systemctl --user is-enabled files-sync.timer >/dev/null 2>&1; then
+        pass files-sync-timer-enabled 'files-sync.timer enabled'
+    else
+        fail files-sync-timer-enabled 'systemctl --user enable --now files-sync.timer'
+    fi
     # OpenCode automations (dotfiles config/opencode/scripts/) depend on
     # the machine-local gmail MCP server and a boot-persistent service.
     check_path opencode-gmail-mcp-config /etc/opencode/opencode.jsonc
