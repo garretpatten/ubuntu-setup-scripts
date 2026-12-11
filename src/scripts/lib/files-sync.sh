@@ -99,15 +99,15 @@ files_sync_record() { # outcome reason
             "${FS_FAILED_LIST[@]:0:20}")" \
         --arg finishedAt "$(files_sync_et '+%F %T')" \
         '{runDate: $runDate,
-          outcome: $outcome,
-          reason: (if $reason == "" then null else $reason end),
-          counts: {listed: $listed, present: $present, copied: $copied,
-            failed: $failed, conflicts: $conflicts},
-          bytesCopied: $bytes,
-          conflicts: $conflictPaths,
-          failedFiles: $failedFiles,
-          lastSuccessAt: $success,
-          finishedAt: $finishedAt}' >"$tmp" &&
+            outcome: $outcome,
+            reason: (if $reason == "" then null else $reason end),
+            counts: {listed: $listed, present: $present, copied: $copied,
+                failed: $failed, conflicts: $conflicts},
+            bytesCopied: $bytes,
+            conflicts: $conflictPaths,
+            failedFiles: $failedFiles,
+            lastSuccessAt: $success,
+            finishedAt: $finishedAt}' >"$tmp" &&
         mv "$tmp" "$state/last-run.json"
 }
 

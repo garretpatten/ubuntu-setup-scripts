@@ -55,7 +55,7 @@ case "$sub" in
                 size="$(stat -c %s "$f")"
                 entry="$(jq -cn --arg n "$name" --argjson s "$size" \
                     '{name: {ok: true, value: $n}, type: "file",
-                      activeRevision: {claimedSize: $s}}')"
+                        activeRevision: {claimedSize: $s}}')"
             fi
             [[ -n "$first" ]] || printf ','
             first=
