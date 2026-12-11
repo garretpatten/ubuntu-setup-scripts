@@ -329,6 +329,31 @@ EOF
     refute_stub_call '^proton-drive filesystem list /my-files/Books'
 }
 
+@test ".git folders are skipped from the walk by default" {
+    mkfile "Books/repo/.git/config" 50
+    mkfile "Books/repo/src/a.bin" 100
+    run files_sync
+    assert_success
+    # The repo's real content copies; .git is never listed or copied.
+    assert_file_exists "$FILES_SYNC_DEST_ROOT/Books/repo/src/a.bin"
+    assert_not_exists "$FILES_SYNC_DEST_ROOT/Books/repo/.git"
+    refute_stub_call '^proton-drive filesystem list /my-files/Books/repo/\.git'
+    assert_equal "1" "$(jq -r .counts.listed "$FILES_SYNC_STATE/last-run.json")"
+}
+
+@test "FILES_SYNC_SKIP_DIRS replaces the default skip list" {
+    export FILES_SYNC_SKIP_DIRS="skipme"
+    mkfile "Books/keep/a.bin" 10
+    mkfile "Books/skipme/b.bin" 10
+    mkfile "Books/.git/config" 10
+    run files_sync
+    assert_success
+    assert_file_exists "$FILES_SYNC_DEST_ROOT/Books/keep/a.bin"
+    assert_not_exists "$FILES_SYNC_DEST_ROOT/Books/skipme"
+    # With the default replaced, .git is an ordinary folder again.
+    assert_file_exists "$FILES_SYNC_DEST_ROOT/Books/.git/config"
+}
+
 @test "FILES_SYNC_CHUNK bounds the remote paths per download call" {
     export FILES_SYNC_CHUNK=1
     mkfile "Books/a.bin" 10

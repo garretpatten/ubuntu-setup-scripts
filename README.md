@@ -185,6 +185,7 @@ Eastern time.
 | `BACKUP_MOUNT_CRON_UTC`       | `45 17 * * 0`     | pre-backup T7 Shield mount check, Sun 17:45 UTC (15 min earlier)  |
 | `FILES_SYNC_CALENDAR`         | `Sun 11:00`       | weekly Files Sync timer, Sun 11:00 UTC (baked in at provisioning) |
 | `FILES_SYNC_FOLDERS`          | `Books Documents` | Proton Drive folders the Files Sync copies (checked live)         |
+| `FILES_SYNC_SKIP_DIRS`        | `.git`            | folders the Files Sync walk never enters (checked live)           |
 
 ### Reboots and scheduled jobs
 
@@ -301,6 +302,13 @@ pre-download free-space check keeps a backlog from filling the drive.
 One failed chunk never blocks the rest, like backup-manager's upload
 step. `~/.local/bin/files-sync --dry-run` lists what would copy
 without writing state.
+
+Folders named `.git` are never entered (configurable via
+`FILES_SYNC_SKIP_DIRS` in `~/.server-extras`): a repo's object store
+splits into hundreds of two-character folders that cost thousands of
+Proton API listings per walk, and the repo's content already lives
+wherever it is pushed. Files already on the SSD under a skipped folder
+are never touched — the walk simply stops seeing them.
 
 State: `~/.local/state/files-sync/` — `last-run.json` (outcome
 `ok`/`partial`/`failed`/`skipped`, reason code, counts, bytes copied,
