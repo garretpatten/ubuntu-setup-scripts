@@ -4,6 +4,7 @@
 # conflict handling, never-deletes, chunking, failure reason codes, the
 # lock, and the dry-run no-write contract. The proton-drive CLI is a
 # fixture-tree stub; findmnt and df are stubbed per sandbox.
+# shellcheck disable=SC2030,SC2031,SC2329
 
 setup() {
     load ../helpers/setup
