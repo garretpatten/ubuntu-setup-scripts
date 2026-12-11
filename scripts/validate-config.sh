@@ -16,7 +16,6 @@ validate_config_home_files
 validate_config_projects_sync
 validate_config_git
 validate_config_system
-validate_config_apt_cooldown
 validate_config_gnome_workspaces
 validate_config_gnome_settings
 validate_config_login_session

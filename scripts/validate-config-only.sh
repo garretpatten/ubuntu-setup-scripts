@@ -18,7 +18,6 @@ validate_config_projects_sync
 section 'System'
 validate_config_system_core
 validate_config_tty_palette
-validate_config_apt_cooldown
 validate_config_gnome_workspaces
 validate_config_gnome_settings
 validate_config_login_session

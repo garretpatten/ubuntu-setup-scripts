@@ -228,25 +228,6 @@ validate_config_tty_palette() {
     fi
 }
 
-validate_config_apt_cooldown() {
-    local apt_os_version
-    apt_os_version="$(. /etc/os-release && printf '%s' "$VERSION_ID")"
-    if [[ "$apt_os_version" != 24.04 && "$apt_os_version" != 26.04 ]]; then
-        pass apt-cooldown 'skipped: requires Ubuntu 24.04+ apt'
-        return 0
-    fi
-
-    section 'apt cooldown'
-    check_path apt-cooldown-script /usr/local/sbin/apt-cooldown-snapshot
-    check_path apt-cooldown-service /etc/systemd/system/apt-cooldown-snapshot.service
-    check_path apt-cooldown-timer /etc/systemd/system/apt-cooldown-snapshot.timer
-    if systemctl is-enabled apt-cooldown-snapshot.timer >/dev/null 2>&1; then
-        pass apt-cooldown-timer-enabled 'apt-cooldown-snapshot.timer enabled'
-    else
-        fail apt-cooldown-timer-enabled 'systemctl is-enabled apt-cooldown-snapshot.timer'
-    fi
-}
-
 validate_config_gnome_workspaces() {
     local dir
     dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
