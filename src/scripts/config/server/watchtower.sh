@@ -5,8 +5,7 @@
 # to change SERVER_WATCHTOWER_SCHEDULE, edit ~/.server-extras, then
 # `docker rm watchtower` and re-provision. Opt a container out with the
 # com.centurylinklabs.watchtower.enable=false label. The image tracks
-# latest on purpose: its job is following moving tags, and host packages
-# stay governed by the 7-day apt cooldown.
+# latest on purpose: its job is following moving tags.
 
 command -v docker >/dev/null 2>&1 || exit 0
 docker info >/dev/null 2>&1 || exit 0
