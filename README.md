@@ -309,7 +309,11 @@ IDE and VCS junk folders — `.git`, `node_modules`, and `.metadata`
 project into hundreds or thousands of tiny folders that cost thousands
 of Proton API listings per walk, for regenerable or already-preserved
 content. Files already on the SSD under a skipped folder are never
-touched — the walk simply stops seeing them.
+touched — the walk simply stops seeing them. Each run also remounts
+the drive first (best-effort): the exFAT driver can serve a lost
+directory entry through a stale cache entry for as long as the mount
+persists, and a fresh mount makes the size comparison see the truth
+on disk.
 
 Proton Docs and Sheets (`application/vnd.proton.*` media types) cannot
 be exported by the CLI at all, so the walk counts them as

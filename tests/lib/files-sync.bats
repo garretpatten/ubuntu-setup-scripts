@@ -275,6 +275,16 @@ EOF
     assert_equal "1" "$(jq -r .counts.copied "$FILES_SYNC_STATE/last-run.json")"
 }
 
+@test "a mounted drive is remounted before classification" {
+    mkfile "Books/a.bin" 100
+    run files_sync
+    assert_success
+    # Best-effort fresh mount: the exFAT driver can serve a lost entry
+    # through a stale dcache entry for as long as the mount persists.
+    assert_stub_call '^sudo -n umount '
+    assert_equal "1" "$(jq -r .counts.copied "$FILES_SYNC_STATE/last-run.json")"
+}
+
 @test "a free-space shortfall records no-space and downloads nothing" {
     mkfile "Books/big.bin" 100
     export DF_STUB_AVAIL=10

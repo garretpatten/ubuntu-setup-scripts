@@ -271,7 +271,19 @@ files_sync() {
     fi
 
     # The T7 is only mounted by the Sunday backup cron; this job mounts it
-    # itself through the idempotent helper before touching anything.
+    # itself through the idempotent helper before touching anything. But a
+    # stale positive dentry can make a lost exFAT entry look present to
+    # stat() for as long as the mount persists (observed on the server:
+    # two first-run copies vanished at the next remount) — so a mounted
+    # drive is unmounted first, best-effort, and every run classifies
+    # against a freshly mounted view.
+    if findmnt -rn -o TARGET "$mount" >/dev/null 2>&1; then
+        if sudo -n umount "$mount" 2>/dev/null; then
+            files_sync_log "remounting the drive for a truthful on-disk view"
+        else
+            files_sync_log "drive busy; classifying against the current mount"
+        fi
+    fi
     if ! findmnt -rn -o TARGET "$mount" >/dev/null 2>&1; then
         local ensure="$HOME/.local/bin/ensure-t7-shield-mounted.sh"
         if [[ -x "$ensure" ]]; then
@@ -480,7 +492,7 @@ files_sync() {
     for idx in "${!dl_rel[@]}"; do
         groups["${dl_dir[idx]}"]+="$idx "
     done
-    local dir idxs start i paths staged actual
+    local dir idxs start i paths staged actual mv_err
     rm -rf "$staging"
     mkdir -p "$staging"
     for dir in "${!groups[@]}"; do
@@ -519,12 +531,13 @@ files_sync() {
                     rm -f "$staged"
                     continue
                 fi
-                if mv -f -- "$staged" "${dl_target[idx]}" 2>/dev/null; then
+                if mv_err="$(mv -f -- "$staged" "${dl_target[idx]}" 2>&1)"; then
                     FS_COPIED=$((FS_COPIED + 1))
                     FS_BYTES=$((FS_BYTES + dl_size[idx]))
                 else
                     FS_FAILED=$((FS_FAILED + 1))
                     FS_FAILED_LIST+=("${dl_rel[idx]}|move-failed")
+                    files_sync_log "ERROR: move failed for ${dl_rel[idx]}: $mv_err"
                 fi
             done
         done
