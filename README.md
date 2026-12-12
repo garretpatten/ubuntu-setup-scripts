@@ -310,6 +310,11 @@ Proton API listings per walk, and the repo's content already lives
 wherever it is pushed. Files already on the SSD under a skipped folder
 are never touched — the walk simply stops seeing them.
 
+Proton Docs and Sheets (`application/vnd.proton.*` media types) cannot
+be exported by the CLI at all, so the walk counts them as
+`docsSkipped` in `last-run.json` instead of failing the run on them
+every week — they exist only in Proton, never on the SSD.
+
 State: `~/.local/state/files-sync/` — `last-run.json` (outcome
 `ok`/`partial`/`failed`/`skipped`, reason code, counts, bytes copied,
 `lastSuccessAt`), `manifest.tsv` (this run's listing, for manual triage),

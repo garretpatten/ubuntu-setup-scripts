@@ -25,7 +25,10 @@
 # named .git are never walked (FILES_SYNC_SKIP_DIRS): a repo's object
 # store splits into hundreds of two-character folders — thousands of API
 # listings per walk for content that is already preserved wherever the
-# repo is pushed.
+# repo is pushed. Proton Docs and Sheets (application/vnd.proton.* media
+# types) cannot be exported by the CLI at all: the walk counts them as
+# docsSkipped instead of failing on them every week — they exist only in
+# Proton, never on the SSD.
 #
 # Runtime knobs (override in ~/.server-extras, re-read every run by the
 # launcher, like the reboot guard):
@@ -64,9 +67,11 @@ files_sync_reset() {
     FS_COPIED=0
     FS_FAILED=0
     FS_CONFLICTS=0
+    FS_DOCS=0
     FS_BYTES=0
     FS_CONFLICT_LIST=()
     FS_FAILED_LIST=()
+    FS_DOCS_LIST=()
 }
 
 # Write last-run.json. lastSuccessAt advances only on ok/partial — a run
@@ -97,20 +102,24 @@ files_sync_record() { # outcome reason
         --argjson copied "$FS_COPIED" \
         --argjson failed "$FS_FAILED" \
         --argjson conflicts "$FS_CONFLICTS" \
+        --argjson docs "$FS_DOCS" \
         --argjson bytes "$FS_BYTES" \
         --argjson conflictPaths "$(jq -Rn '$ARGS.positional' --args \
             "${FS_CONFLICT_LIST[@]:0:20}")" \
         --argjson failedFiles "$(jq -Rn '$ARGS.positional' --args \
             "${FS_FAILED_LIST[@]:0:20}")" \
+        --argjson docsSkipped "$(jq -Rn '$ARGS.positional' --args \
+            "${FS_DOCS_LIST[@]:0:20}")" \
         --arg finishedAt "$(files_sync_et '+%F %T')" \
         '{runDate: $runDate,
             outcome: $outcome,
             reason: (if $reason == "" then null else $reason end),
             counts: {listed: $listed, present: $present, copied: $copied,
-                failed: $failed, conflicts: $conflicts},
+                failed: $failed, conflicts: $conflicts, docsSkipped: $docs},
             bytesCopied: $bytes,
             conflicts: $conflictPaths,
             failedFiles: $failedFiles,
+            docsSkipped: $docsSkipped,
             lastSuccessAt: $success,
             finishedAt: $finishedAt}' >"$tmp" &&
         mv "$tmp" "$state/last-run.json"
@@ -209,7 +218,7 @@ files_sync() {
         case "$arg" in
         --dry-run) dry=1 ;;
         -h | --help)
-            sed -n '3,46p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+            sed -n '3,49p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
             return 0
             ;;
         *)
@@ -312,7 +321,7 @@ files_sync() {
     # the CLI's path rules — though such names are rejected as exFAT-invalid
     # below anyway.
     local -a manifest=() queue=()
-    local folder item remote prel listing entry type name size
+    local folder item remote prel listing entry type name size media
     for folder in "${folders[@]}"; do
         queue=("$remote_root/$folder|$folder")
         while ((${#queue[@]} > 0)); do
@@ -355,6 +364,16 @@ files_sync() {
                     queue+=("$remote/${name//\//\\\/}|$prel/$name")
                     ;;
                 file)
+                    # Proton Docs and Sheets carry a proton-native media
+                    # type and cannot be exported by the CLI: counting
+                    # them here keeps a Sheet from failing every run
+                    # while keeping it visible in the report.
+                    media="$(jq -r '.mediaType // empty' <<<"$entry")"
+                    if [[ "$media" == application/vnd.proton.* ]]; then
+                        FS_DOCS=$((FS_DOCS + 1))
+                        FS_DOCS_LIST+=("$prel/$name")
+                        continue
+                    fi
                     # claimedSize is the plaintext size the download
                     # produces (storageSize includes encryption padding).
                     size="$(jq -r '.activeRevision.claimedSize // 0' <<<"$entry")"
