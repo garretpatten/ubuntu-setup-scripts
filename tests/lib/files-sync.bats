@@ -56,6 +56,12 @@ case "$sub" in
                 entry="$(jq -cn --arg n "$name" --argjson s "$size" \
                     '{name: {ok: true, value: $n}, type: "file",
                         activeRevision: {claimedSize: $s}}')"
+                case "$name" in
+                *PROTONDOC*)
+                    entry="$(jq -c --arg m 'application/vnd.proton.sheet' \
+                        '.mediaType = $m' <<<"$entry")"
+                    ;;
+                esac
             fi
             [[ -n "$first" ]] || printf ','
             first=
@@ -352,6 +358,21 @@ EOF
     assert_not_exists "$FILES_SYNC_DEST_ROOT/Books/skipme"
     # With the default replaced, .git is an ordinary folder again.
     assert_file_exists "$FILES_SYNC_DEST_ROOT/Books/.git/config"
+}
+
+@test "Proton Docs and Sheets are counted, not failed" {
+    mkfile "Books/portfolio PROTONDOC" 100
+    mkfile "Books/real.bin" 100
+    run files_sync
+    assert_success
+    assert_equal "1" "$(jq -r .counts.docsSkipped "$FILES_SYNC_STATE/last-run.json")"
+    assert_equal "1" "$(jq -r .counts.copied "$FILES_SYNC_STATE/last-run.json")"
+    assert_equal "0" "$(jq -r .counts.failed "$FILES_SYNC_STATE/last-run.json")"
+    jq -e '.docsSkipped[0] == "Books/portfolio PROTONDOC"' \
+        "$FILES_SYNC_STATE/last-run.json"
+    # A Doc never lands on the SSD and never blocks the run.
+    assert_not_exists "$FILES_SYNC_DEST_ROOT/Books/portfolio PROTONDOC"
+    assert_equal "ok" "$(jq -r .outcome "$FILES_SYNC_STATE/last-run.json")"
 }
 
 @test "FILES_SYNC_CHUNK bounds the remote paths per download call" {
