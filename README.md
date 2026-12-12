@@ -173,19 +173,19 @@ All server timer and cron schedules in this section and below are in
 (EDT). The OpenCode scheduled automations are the exception; they use
 Eastern time.
 
-| Variable                      | Default           | Used                                                              |
-| ----------------------------- | ----------------- | ----------------------------------------------------------------- |
-| `SERVER_UPDATE_TIME`          | `00:30`           | daily full-upgrade timer (baked in at provisioning)               |
-| `SERVER_REBOOT_TIME`          | `04:30`           | daily reboot-window timer (baked in at provisioning)              |
-| `SERVER_PROTECTED_UNITS`      | _(empty)_         | units that defer a reboot while active (checked live)             |
-| `SERVER_BUSY_LOCKS`           | _(empty)_         | flock paths that defer a reboot while held (checked live)         |
-| `SERVER_WATCHTOWER_SCHEDULE`  | `0 15 3 * * 0`    | weekly Watchtower run, Sun 03:15                                  |
-| `SERVER_MAINTENANCE_CALENDAR` | `Sun 05:00`       | weekly apt/docker maintenance                                     |
-| `BACKUP_CRON_UTC`             | `0 18 * * 0`      | weekly backup-manager run, Sun 18:00 UTC                          |
-| `BACKUP_MOUNT_CRON_UTC`       | `45 17 * * 0`     | pre-backup T7 Shield mount check, Sun 17:45 UTC (15 min earlier)  |
-| `FILES_SYNC_CALENDAR`         | `Sun 11:00`       | weekly Files Sync timer, Sun 11:00 UTC (baked in at provisioning) |
-| `FILES_SYNC_FOLDERS`          | `Books Documents` | Proton Drive folders the Files Sync copies (checked live)         |
-| `FILES_SYNC_SKIP_DIRS`        | `.git`            | folders the Files Sync walk never enters (checked live)           |
+| Variable                      | Default                       | Used                                                              |
+| ----------------------------- | ----------------------------- | ----------------------------------------------------------------- |
+| `SERVER_UPDATE_TIME`          | `00:30`                       | daily full-upgrade timer (baked in at provisioning)               |
+| `SERVER_REBOOT_TIME`          | `04:30`                       | daily reboot-window timer (baked in at provisioning)              |
+| `SERVER_PROTECTED_UNITS`      | _(empty)_                     | units that defer a reboot while active (checked live)             |
+| `SERVER_BUSY_LOCKS`           | _(empty)_                     | flock paths that defer a reboot while held (checked live)         |
+| `SERVER_WATCHTOWER_SCHEDULE`  | `0 15 3 * * 0`                | weekly Watchtower run, Sun 03:15                                  |
+| `SERVER_MAINTENANCE_CALENDAR` | `Sun 05:00`                   | weekly apt/docker maintenance                                     |
+| `BACKUP_CRON_UTC`             | `0 18 * * 0`                  | weekly backup-manager run, Sun 18:00 UTC                          |
+| `BACKUP_MOUNT_CRON_UTC`       | `45 17 * * 0`                 | pre-backup T7 Shield mount check, Sun 17:45 UTC (15 min earlier)  |
+| `FILES_SYNC_CALENDAR`         | `Sun 11:00`                   | weekly Files Sync timer, Sun 11:00 UTC (baked in at provisioning) |
+| `FILES_SYNC_FOLDERS`          | `Books Documents`             | Proton Drive folders the Files Sync copies (checked live)         |
+| `FILES_SYNC_SKIP_DIRS`        | `.git node_modules .metadata` | folders the Files Sync walk never enters (checked live)           |
 
 ### Reboots and scheduled jobs
 
@@ -303,12 +303,13 @@ One failed chunk never blocks the rest, like backup-manager's upload
 step. `~/.local/bin/files-sync --dry-run` lists what would copy
 without writing state.
 
-Folders named `.git` are never entered (configurable via
-`FILES_SYNC_SKIP_DIRS` in `~/.server-extras`): a repo's object store
-splits into hundreds of two-character folders that cost thousands of
-Proton API listings per walk, and the repo's content already lives
-wherever it is pushed. Files already on the SSD under a skipped folder
-are never touched — the walk simply stops seeing them.
+IDE and VCS junk folders — `.git`, `node_modules`, and `.metadata`
+(Eclipse workspaces) — are never entered (configurable via
+`FILES_SYNC_SKIP_DIRS` in `~/.server-extras`): each splits a single
+project into hundreds or thousands of tiny folders that cost thousands
+of Proton API listings per walk, for regenerable or already-preserved
+content. Files already on the SSD under a skipped folder are never
+touched — the walk simply stops seeing them.
 
 Proton Docs and Sheets (`application/vnd.proton.*` media types) cannot
 be exported by the CLI at all, so the walk counts them as
