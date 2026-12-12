@@ -21,11 +21,12 @@
 # place only after its size matches the manifest, so a half-finished
 # download is never mistaken for a good copy; missing files download in
 # chunks of FILES_SYNC_CHUNK remote paths per CLI call (backup-manager's
-# proven pattern), and one failed chunk never blocks the rest. Folders
-# named .git are never walked (FILES_SYNC_SKIP_DIRS): a repo's object
-# store splits into hundreds of two-character folders — thousands of API
-# listings per walk for content that is already preserved wherever the
-# repo is pushed. Proton Docs and Sheets (application/vnd.proton.* media
+# proven pattern), and one failed chunk never blocks the rest. IDE and
+# VCS junk folders — .git, node_modules, .metadata (Eclipse workspaces)
+# — are never walked (FILES_SYNC_SKIP_DIRS): each splits a single project
+# into hundreds or thousands of two-character or per-package folders —
+# thousands of API listings per walk for regenerable or already-preserved
+# content. Proton Docs and Sheets (application/vnd.proton.* media
 # types) cannot be exported by the CLI at all: the walk counts them as
 # docsSkipped instead of failing on them every week — they exist only in
 # Proton, never on the SSD.
@@ -36,7 +37,8 @@
 #   FILES_SYNC_MOUNT         mountpoint to verify (default: /media/$USER/T7 Shield)
 #   FILES_SYNC_DEST_ROOT     SSD copy root (default: $FILES_SYNC_MOUNT/Garret)
 #   FILES_SYNC_FOLDERS       Proton Drive folders to sync (default: Books Documents)
-#   FILES_SYNC_SKIP_DIRS     folders the walk never enters (default: .git)
+#   FILES_SYNC_SKIP_DIRS     folders the walk never enters
+#                           (default: .git node_modules .metadata)
 #   FILES_SYNC_CHUNK        remote paths per download call (default: 32)
 #   FILES_SYNC_REMOTE_ROOT   Proton Drive root (default: /my-files)
 #
@@ -141,16 +143,18 @@ files_sync_invalid_name() { # rel-path -> 0 when invalid
     return 1
 }
 
-# True when a folder name is excluded from the walk. Default ".git": a
-# repo's object store splits into hundreds of two-character folders, so
-# one checked-in project costs thousands of Proton API listings per walk,
-# and the repo's content is already preserved wherever it is pushed.
-# Space-separated override in ~/.server-extras, applied on the next run
-# without re-provisioning, like the other runtime knobs.
+# True when a folder name is excluded from the walk. Defaults skip the
+# junk that makes a walk explode: ".git" object stores split into
+# hundreds of two-character folders, "node_modules" into one folder per
+# package, and Eclipse ".metadata" into per-plugin history folders —
+# thousands of Proton API listings per walk for regenerable or
+# already-preserved content. Space-separated override in
+# ~/.server-extras, applied on the next run without re-provisioning,
+# like the other runtime knobs.
 files_sync_skip_dir() { # name -> 0 when skipped
     local skip
     # shellcheck disable=SC2086  # space-separated skip list, like the other extras
-    for skip in ${FILES_SYNC_SKIP_DIRS:-.git}; do
+    for skip in ${FILES_SYNC_SKIP_DIRS:-.git node_modules .metadata}; do
         if [[ "$1" == "$skip" ]]; then
             return 0
         fi
@@ -218,7 +222,7 @@ files_sync() {
         case "$arg" in
         --dry-run) dry=1 ;;
         -h | --help)
-            sed -n '3,49p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+            sed -n '3,50p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
             return 0
             ;;
         *)

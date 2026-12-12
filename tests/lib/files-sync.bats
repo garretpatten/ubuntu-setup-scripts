@@ -347,6 +347,20 @@ EOF
     assert_equal "1" "$(jq -r .counts.listed "$FILES_SYNC_STATE/last-run.json")"
 }
 
+@test "node_modules and .metadata are skipped by default too" {
+    mkfile "Books/app/node_modules/pkg/index.bin" 10
+    mkfile "Books/proj/.metadata/.plugins/1/hist.bin" 10
+    mkfile "Books/keep/a.bin" 10
+    run files_sync
+    assert_success
+    assert_file_exists "$FILES_SYNC_DEST_ROOT/Books/keep/a.bin"
+    assert_not_exists "$FILES_SYNC_DEST_ROOT/Books/app/node_modules"
+    assert_not_exists "$FILES_SYNC_DEST_ROOT/Books/proj/.metadata"
+    refute_stub_call 'node_modules'
+    refute_stub_call '\.metadata'
+    assert_equal "1" "$(jq -r .counts.listed "$FILES_SYNC_STATE/last-run.json")"
+}
+
 @test "FILES_SYNC_SKIP_DIRS replaces the default skip list" {
     export FILES_SYNC_SKIP_DIRS="skipme"
     mkfile "Books/keep/a.bin" 10
