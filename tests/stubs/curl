@@ -3,6 +3,10 @@
 # CURL_STUB_MODE:
 #   success (default) - write $CURL_STUB_BODY (or "stub body") to the -o file
 #                       or stdout when -o is omitted (so callers can pipe)
+#   dual              - write $CURL_STUB_BODY to stdout and $CURL_STUB_BODY_FILE
+#                       to the -o file (for scripts that fetch a JSON first and
+#                       an artifact second); CURL_STUB_FILE_FAIL=1 makes the
+#                       -o fetch exit 22 while the stdout fetch still succeeds
 #   empty             - create an empty -o file (or empty stdout) and exit 0
 #   fail              - print an error and exit 22 (curl --fail HTTP error)
 # CURL_STUB_REDIRECT is printed when -w includes url_effective.
@@ -52,6 +56,17 @@ copy_body() {
 case "${CURL_STUB_MODE:-success}" in
 success)
     write_body
+    ;;
+dual)
+    if [[ -n "$output" && "$output" != /dev/null ]]; then
+        if [[ "${CURL_STUB_FILE_FAIL:-}" == "1" ]]; then
+            echo "curl: (22) The requested URL returned error: 404" >&2
+            exit 22
+        fi
+        printf '%s' "${CURL_STUB_BODY_FILE:-}" >"$output"
+    else
+        printf '%s\n' "${CURL_STUB_BODY:-stub body}"
+    fi
     ;;
 copy)
     copy_body

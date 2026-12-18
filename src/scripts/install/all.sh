@@ -63,6 +63,7 @@ DEB_SCRIPTS=(
     apps/etcher.sh
     apps/grok-bot.sh
     apps/proton-pass.sh
+    apps/opencode-desktop.sh
 )
 
 # The install tiers all resolve apt packages from the local index, and a

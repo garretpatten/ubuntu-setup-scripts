@@ -99,6 +99,7 @@ validate_snaps() {
 validate_deb_apps() {
     section '.deb Apps'
     check_dpkg etcher balena-etcher
+    check_dpkg opencode-desktop opencode
 }
 
 validate_browsers() {
