@@ -474,4 +474,17 @@ validate_server_extras() {
     else
         fail opencode-service-enabled 'systemctl --user enable --now opencode.service'
     fi
+    # Self-healing supervision: the reconcile timer re-applies the
+    # Automation Health reconcile whenever the unit has drifted.
+    check_path opencode-reconcile-helper "$HOME/.local/bin/opencode-reconcile"
+    check_path opencode-reconcile-service "$HOME/.config/systemd/user/opencode-reconcile.service"
+    check_path opencode-reconcile-timer "$HOME/.config/systemd/user/opencode-reconcile.timer"
+    if ! command -v systemctl >/dev/null 2>&1 ||
+        ! systemctl --user is-system-running >/dev/null 2>&1; then
+        pass opencode-reconcile-timer-enabled 'skipped: no user systemd session'
+    elif systemctl --user is-enabled opencode-reconcile.timer >/dev/null 2>&1; then
+        pass opencode-reconcile-timer-enabled 'opencode-reconcile.timer enabled'
+    else
+        fail opencode-reconcile-timer-enabled 'systemctl --user enable --now opencode-reconcile.timer'
+    fi
 }

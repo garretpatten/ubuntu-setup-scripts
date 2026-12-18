@@ -344,7 +344,13 @@ Two server-extras scripts keep that chain reprovisionable:
   and enables user lingering, so the service — and with it every
   automation — comes back at boot without a login session; without it the
   daily reboot window leaves the automations stopped until someone runs
-  `opencode service start` again. Google OAuth and GitHub credentials are
+  `opencode service start` again. It also provisions an
+  `opencode-reconcile.timer` that re-applies the Automation Health
+  reconcile (`opencode service stop && systemctl --user start
+opencode.service`) every 15 minutes whenever the unit has drifted, so a
+  daemon forked outside the unit by an OpenCode launch, update, or
+  `opencode service start` is adopted back under systemd supervision.
+  Google OAuth and GitHub credentials are
   sourced from `~/.local_extras` and persisted into
   `~/.config/opencode/service.json` via `opencode service set env`
   (skipped when already present, because that command restarts the

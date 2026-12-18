@@ -1,0 +1,13 @@
+#!/bin/bash
+# Fake pgrep: record the invocation. Emits the pids in PGREP_STUB_PIDS
+# (whitespace/comma separated) and exits 0 when set, otherwise exits 1
+# (no processes matched) so tests stay hermetic.
+source "$(dirname "$0")/_record"
+
+if [[ -n "${PGREP_STUB_PIDS:-}" ]]; then
+    # Intentional word split: the variable holds a pid list.
+    # shellcheck disable=SC2086
+    printf '%s\n' ${PGREP_STUB_PIDS//,/ }
+    exit 0
+fi
+exit 1

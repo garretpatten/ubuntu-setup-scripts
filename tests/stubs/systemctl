@@ -12,7 +12,17 @@ fi
 if [[ "${args[0]:-}" == "is-enabled" && "${SYSTEMCTL_IS_ENABLED_FAIL:-}" == "1" ]]; then
     exit 1
 fi
-if [[ "${args[0]:-}" == "is-active" && "${SYSTEMCTL_IS_ACTIVE_FAIL:-}" == "1" ]]; then
-    exit 1
+if [[ "${args[0]:-}" == "is-active" ]]; then
+    if [[ "${SYSTEMCTL_IS_ACTIVE_FAIL:-}" == "1" ]]; then
+        # Real is-active reports the state unless --quiet suppresses it.
+        if [[ " ${args[*]} " != *" --quiet "* ]]; then
+            printf 'inactive\n'
+        fi
+        exit 1
+    fi
+    if [[ " ${args[*]} " != *" --quiet "* ]]; then
+        printf 'active\n'
+    fi
+    exit 0
 fi
 exit 0
