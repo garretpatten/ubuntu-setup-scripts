@@ -4,4 +4,9 @@ if [[ "$1" == "--print-architecture" ]]; then
     printf '%s\n' "${DPKG_ARCH:-amd64}"
     exit 0
 fi
+# DPKG_STUB_MISSING=<pkg> makes `dpkg -s <pkg>` report the package as not
+# installed (default: every dpkg -s query succeeds).
+if [[ "$1" == "-s" && "${DPKG_STUB_MISSING:-}" == "$2" ]]; then
+    exit 1
+fi
 exit 0

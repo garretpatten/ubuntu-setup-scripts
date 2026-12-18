@@ -346,3 +346,122 @@ seed_proton_drive_sha512_stub() {
     assert_file_not_exists "$SANDBOX/dest/proton-drive"
     assert_file_not_exists "$TEMP_DIR/proton-drive"
 }
+
+# OpenCode Desktop resolves its .deb from the opencode.ai update channel JSON
+# and verifies the download against the channel sha256 before installing.
+seed_channel_tools() {
+    mkdir -p "$SANDBOX/bin"
+    local tool
+    for tool in grep sed head sha256sum; do
+        ln -sf "$(command -v "$tool")" "$SANDBOX/bin/$tool"
+    done
+}
+
+# Write a channel JSON advertising $1's real sha256 (so the deb download that
+# returns $1 passes verification) and the $2 version's official URL shape.
+make_channel_json() {
+    local deb_path="$1"
+    local json_path="$2"
+    local version="${3:-9.9.9}"
+    # No trailing newline: CURL_STUB_BODY_FILE is round-tripped through
+    # command substitution, which strips trailing newlines.
+    printf 'fake-opencode-desktop-deb' >"$deb_path"
+    local checksum
+    checksum="$(sha256sum "$deb_path" | cut -d ' ' -f 1)"
+    printf '{"metadata":{"version":"%s","targets":{"linux-x64-deb":{"url":"https://opencode.ai/files/bin/%s/opencode-desktop-linux-amd64.deb","sha256":"%s"}}},"history":[]}' \
+        "$version" "$version" "$checksum" >"$json_path"
+}
+
+@test "opencode-desktop exits 0 when the opencode package is already installed" {
+    run_leaf '' "$REAL_SCRIPTS_DIR/install/apps/opencode-desktop.sh"
+    assert_success
+    refute_stub_call '^curl '
+    refute_stub_call '^apt-get '
+}
+
+@test "opencode-desktop refuses to run without TEMP_DIR" {
+    export DPKG_STUB_MISSING=opencode
+    run env -u TEMP_DIR PATH="$LEAF_PATH" \
+        SUDO_SANDBOX_ROOT="$FAKE_ROOT" \
+        bash "$REAL_SCRIPTS_DIR/install/apps/opencode-desktop.sh"
+    assert_failure
+    assert_output --partial 'TEMP_DIR is not set'
+}
+
+@test "opencode-desktop resolves the channel, verifies sha256, and installs the deb" {
+    export DPKG_STUB_MISSING=opencode
+    seed_channel_tools
+    make_channel_json "$SANDBOX/opencode-desktop.deb" "$SANDBOX/channel.json"
+    export CURL_STUB_MODE=dual
+    CURL_STUB_BODY="$(cat "$SANDBOX/channel.json")"
+    export CURL_STUB_BODY
+    CURL_STUB_BODY_FILE="$(cat "$SANDBOX/opencode-desktop.deb")"
+    export CURL_STUB_BODY_FILE
+    run_leaf "$SANDBOX/bin" "$REAL_SCRIPTS_DIR/install/apps/opencode-desktop.sh"
+    assert_success
+    assert_stub_call 'curl .*https://opencode\.ai/update/api/latest/desktop/opencode/'
+    assert_stub_call 'curl .*https://opencode\.ai/files/bin/9\.9\.9/opencode-desktop-linux-amd64\.deb'
+    assert_stub_call '^sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends .*opencode-desktop\.deb$'
+    assert_stub_call '^sudo DEBIAN_FRONTEND=noninteractive apt-get install -f -y --no-install-recommends$'
+}
+
+@test "opencode-desktop fails when the channel JSON download fails" {
+    export DPKG_STUB_MISSING=opencode
+    export CURL_STUB_MODE=fail
+    run_leaf '' "$REAL_SCRIPTS_DIR/install/apps/opencode-desktop.sh"
+    assert_failure
+    assert_output --partial 'WARNING: opencode-desktop channel download failed'
+    refute_stub_call '^apt-get '
+}
+
+@test "opencode-desktop fails when the channel has no linux-x64-deb target" {
+    export DPKG_STUB_MISSING=opencode
+    seed_channel_tools
+    export CURL_STUB_MODE=dual
+    export CURL_STUB_BODY='{"metadata":{"targets":{}}}'
+    export CURL_STUB_BODY_FILE='ignored'
+    run_leaf "$SANDBOX/bin" "$REAL_SCRIPTS_DIR/install/apps/opencode-desktop.sh"
+    assert_failure
+    assert_output --partial 'could not resolve the opencode-desktop linux-x64-deb target'
+    refute_stub_call '^apt-get '
+}
+
+@test "opencode-desktop fails on a sha256 mismatch" {
+    export DPKG_STUB_MISSING=opencode
+    seed_channel_tools
+    export CURL_STUB_MODE=dual
+    export CURL_STUB_BODY='{"metadata":{"targets":{"linux-x64-deb":{"url":"https://opencode.ai/files/bin/9.9.9/opencode-desktop-linux-amd64.deb","sha256":"0000000000000000000000000000000000000000000000000000000000000000"}}}}'
+    export CURL_STUB_BODY_FILE='not-the-official-deb'
+    run_leaf "$SANDBOX/bin" "$REAL_SCRIPTS_DIR/install/apps/opencode-desktop.sh"
+    assert_failure
+    assert_output --partial 'sha256 mismatch'
+    assert_file_not_exists "$TEMP_DIR/opencode-desktop.deb"
+    refute_stub_call '^apt-get '
+}
+
+@test "opencode-desktop fails when the deb download is empty" {
+    export DPKG_STUB_MISSING=opencode
+    seed_channel_tools
+    export CURL_STUB_MODE=dual
+    export CURL_STUB_BODY='{"metadata":{"targets":{"linux-x64-deb":{"url":"https://opencode.ai/files/bin/9.9.9/opencode-desktop-linux-amd64.deb","sha256":"5255e3f090484b53c2ac7ac66acc3c8ae7ebd0542ef6d210e433cf9b75820e40"}}}}'
+    export CURL_STUB_BODY_FILE=''
+    run_leaf "$SANDBOX/bin" "$REAL_SCRIPTS_DIR/install/apps/opencode-desktop.sh"
+    assert_failure
+    assert_output --partial 'WARNING: opencode-desktop download is empty'
+    assert_file_not_exists "$TEMP_DIR/opencode-desktop.deb"
+    refute_stub_call '^apt-get '
+}
+
+@test "opencode-desktop fails when the deb download fails" {
+    export DPKG_STUB_MISSING=opencode
+    seed_channel_tools
+    export CURL_STUB_MODE=dual
+    export CURL_STUB_BODY='{"metadata":{"targets":{"linux-x64-deb":{"url":"https://opencode.ai/files/bin/9.9.9/opencode-desktop-linux-amd64.deb","sha256":"5255e3f090484b53c2ac7ac66acc3c8ae7ebd0542ef6d210e433cf9b75820e40"}}}}'
+    export CURL_STUB_BODY_FILE=''
+    export CURL_STUB_FILE_FAIL=1
+    run_leaf "$SANDBOX/bin" "$REAL_SCRIPTS_DIR/install/apps/opencode-desktop.sh"
+    assert_failure
+    assert_output --partial 'WARNING: opencode-desktop download failed'
+    assert_file_not_exists "$TEMP_DIR/opencode-desktop.deb"
+    refute_stub_call '^apt-get '
+}
